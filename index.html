@@ -58,33 +58,6 @@
       margin: 0 auto;
     }
 
-    /* Top Project Notice Banner */
-    .project-notice-banner {
-      background: linear-gradient(90deg, #2a1b08 0%, #3d260c 50%, #2a1b08 100%);
-      border-bottom: 2px solid var(--border-gold);
-      padding: 0.9rem 1.5rem;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
-      position: relative;
-      z-index: 100;
-    }
-
-    .banner-inner {
-      max-width: 1050px;
-      margin: 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.85rem;
-      text-align: center;
-      font-size: 0.94rem;
-      color: #f5edd8;
-      line-height: 1.5;
-    }
-
-    .banner-text strong {
-      color: var(--gold-bright);
-    }
-
     /* Top Site Navigation Bar */
     .site-nav {
       background: rgba(14, 15, 20, 0.92);
@@ -716,15 +689,6 @@
 
 <body>
 
-  <!-- Top Project Notice Banner -->
-  <aside class="project-notice-banner" aria-label="Project Notice">
-    <div class="banner-inner">
-      <span class="banner-text">Adventure Journal is an independent project created for personal, close friend, and
-        friend-of-friend use. Anyone is welcome to use it with that understanding! Report any issues to <strong>Brandon
-          (Endoria)</strong>.</span>
-    </div>
-  </aside>
-
   <!-- Primary Site Navigation -->
   <nav class="site-nav" aria-label="Primary Navigation">
     <div class="site-nav-inner">
@@ -746,8 +710,8 @@
     </a>
     <h1><span>Adventure Journal</span></h1>
     <p class="subtitle">A modular in-game journal framework for World of Warcraft Forever. Currently providing
-      comprehensive dungeon and raid journals with their bosses, loot and quests, and a collectibles journal, with a
-      planned module for professions, and more.</p>
+      comprehensive dungeon and raid journals with their bosses, loot and quests, and a collectibles journal, with
+      planned modules for set items, professions, and more.</p>
 
     <div class="cta-container">
       <a href="Adventure_Journal-v1.0.0.zip" class="btn-download">
@@ -760,7 +724,10 @@
         Version <code>1.0.0</code> • Extract directly to <code>Interface\AddOns\</code>
       </div>
       <p class="download-help-note">
-        <strong>Important:</strong> It is strongly recommended when updating the Adventure_Journal that all old files and folders are completely removed before adding the newly downloaded ones.
+        <strong>Important:</strong> Adventure Journal is an independent project created for personal, close friend,
+        and friend-of-friend use. Anyone is welcome to use it with that understanding! Report any issues to
+        <strong>Brandon (Endoria)</strong>.<br><br>It is strongly recommended when updating the Adventure_Journal that
+        all old files and folders are completely removed before adding the newly downloaded ones.
       </p>
     </div>
   </header>
@@ -863,7 +830,14 @@
 
     <div class="roadmap-grid">
       <div class="card roadmap-next">
-        <div class="card-tag">Priority 1 • Next Up</div>
+        <div class="card-tag">Post-Release • Next Up</div>
+        <h3>Set Items Module</h3>
+        <p>A Set Items tab for the armor sets of Classic and WoW Forever: every set with its pieces and where each one
+          comes from.</p>
+      </div>
+
+      <div class="card roadmap-post">
+        <div class="card-tag">Post-Release • Shortly After</div>
         <h3>Professions Module</h3>
         <p>A Professions tab for primary and secondary professions: recipe catalogs, crafting reagents, gathering
           nodes, and where to find each trainer. Built on the same page templates as the dungeon and raid pages.</p>

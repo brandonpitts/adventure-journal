@@ -1,6 +1,6 @@
 # Adventure Journal (WoW Forever Client)
 
-**Adventure Journal** is a modular in-game journal framework for the *World of Warcraft Forever* client. It currently provides comprehensive dungeon and raid journals with their bosses, loot and quests, and a collectibles journal, with a planned module for primary and secondary professions, and more.
+**Adventure Journal** is a modular in-game journal framework for the *World of Warcraft Forever* client. It currently provides comprehensive dungeon and raid journals with their bosses, loot and quests, and a collectibles journal, with planned modules for set items, primary and secondary professions, and more.
 
 > [!NOTE]
 > **Project Scope & Notice:** Adventure Journal is an independent project created for personal, close friend, and friend-of-friend use. Anyone is welcome to use it with that understanding! Please report any issues directly to **Brandon (Endoria)**.
@@ -10,7 +10,7 @@
 ## Feature Highlights
 
 * **Modular Architecture & Cross-Module Synergy**: Engineered for deep cross-module integration—connecting map markers, encounter catalogs, global search, and future questlines into a unified reference tool—while maintaining a lightweight, intentional footprint that allows players to enable only the exact modules they need.
-* **Planned Ecosystem Modules**: Active development roadmap includes a dedicated module for Primary & Secondary Professions (recipes, reagents, and trainer sources).
+* **Planned Ecosystem Modules**: Active development roadmap includes a Set Items module next (Classic and WoW Forever armor sets, their pieces and where each comes from), then Primary & Secondary Professions (recipes, reagents, and trainer sources).
 * **Collections & Collectibles**: Bags, mounts, pets, toys, keepsakes, titles and cosmetics worth seeking out, each with where it comes from: the quest that gives it, the boss or creature that drops it, the vendor who sells it and the reputation they ask for, or the Blizzard Shop pack it comes in. One-click map pins lead the way, and everything you've already collected is checked off.
 * **Dungeon Item Lists & Encounters**: Comprehensive directories across Classic Dungeons and WoW Forever Dungeons, with an extensible catalog built to seamlessly incorporate any future added instances, boss rosters, lore backgrounds, and encounter item drops.
 * **Game Enhancements**: Adventure-focused game enhancements with cross-module integration: native Blizzard map pin system integration for dungeon entrance portals, planned travel lane markers for zeppelins and boats, and more.
