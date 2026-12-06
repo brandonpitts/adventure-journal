@@ -2,7 +2,7 @@
 -- Adventure Journal - Core/Data/QuestInstances.lua
 -- The quest feed's calls for a dungeon or raid (or a wing): its quests by the
 -- faction, class and race filters (one entry per questline), its attunement's
--- quests, and what an attunement quest opens.
+-- quests, a quest's whole questline, and what an attunement quest opens.
 -- ============================================================================
 local addonName, ns = ...
 
@@ -39,6 +39,31 @@ local function instanceQuestIDs(quests, view)
         add(quests:FindBy("instanceIDs", view.instanceID))
     end
     return ids
+end
+
+-- The last step of the questline going on from `questID`. Where it splits, it goes on with the one quest the player
+-- can take, and ends there when there are several or none. A quest the player can take never leads to one they can't.
+local function lastStep(questID)
+    local followUps = StoreAccess:Get("Indexes"):Get("quest.followUps")
+    local playerCanTake = QuestAccess:Passes(QuestAccess:GetQuest(questID))
+    local seen, last = {}, questID
+    while not seen[last] do
+        seen[last] = true
+        local open, takeable = {}, {}
+        for _, followUp in ipairs(followUps[last] or {}) do
+            if QuestAccess:IsImplemented(followUp) and not seen[followUp] then
+                open[#open + 1] = followUp
+                if QuestAccess:Passes(QuestAccess:GetQuest(followUp)) then
+                    takeable[#takeable + 1] = followUp
+                end
+            end
+        end
+        local choices = (playerCanTake or #open > 1) and takeable or open
+        if #choices == 1 then
+            last = choices[1]
+        end
+    end
+    return last
 end
 
 -- ----------------------------------------------------------------------------
@@ -111,6 +136,20 @@ function QuestAccess:HasInstanceQuests(view, factionFilter, classFilter, raceFil
         end
     end
     return #self:GetAttunementQuests(view, factionFilter, classFilter, raceFilter) > 0
+end
+
+--- The whole questline an instance's quest `questID` is part of: the steps before it and those after it (lastStep),
+--- or nil without one. Steps as GetQuestline's, `isDungeonQuest` on `questID`.
+function QuestAccess:GetInstanceQuestline(questID)
+    local quests = StoreAccess:Get("QuestStore")
+    if not quests or not quests:Get(questID) then
+        return nil
+    end
+    local questline = self:GetQuestline(lastStep(questID))
+    for _, step in ipairs(questline or {}) do
+        step.isDungeonQuest = step.id == questID
+    end
+    return questline
 end
 
 --- What an attunement quest opens: `{ { key (instance or wing key), itemID (the key or attunement item, nil when

@@ -161,6 +161,8 @@ local function computedTags(itemID)
     addAll(tags, slot and slot.tags)
     local rule = typeRule(classID, subclassID)
     addAll(tags, rule and rule.tags)
+    local bagRule = classID == CLASS.container and Rules.containerTypes[subclassID]
+    addAll(tags, bagRule and bagRule.tags)
     local byClass = CLASS_TAGS[classID]
     if byClass and type(byClass[1]) == "string" then
         addAll(tags, byClass)
@@ -239,6 +241,13 @@ function ItemStore:GetTypeLabel(itemID, useShort)
     local _, classID, subclassID = instant(itemID)
     local rule = typeRule(classID, subclassID)
     return rule and ((useShort and rule.short) or rule.label)
+end
+
+--- A special bag's type name ("Reagent Bag"); nil for any other item.
+function ItemStore:GetBagTypeLabel(itemID)
+    local _, classID, subclassID = instant(itemID)
+    local rule = classID == CLASS.container and Rules.containerTypes[subclassID]
+    return rule and rule.label or nil
 end
 
 --- The item's slot name ("Head", "One-Hand"), or its short form; nil when it isn't worn.

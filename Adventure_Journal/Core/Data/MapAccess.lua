@@ -2,11 +2,14 @@
 -- Adventure Journal - Core/Data/MapAccess.lua
 -- The data feed for Map Icons' pins and zone labels, from the DataStore:
 -- dungeon and raid entrances (LocationStore and InstanceStore), flight points
--- (FlightPointStore) and zone levels and fishing skill (ZoneStore).
+-- (FlightPointStore), boat, zeppelin and tram stops (TransportStopStore) and
+-- zone levels and fishing skill (ZoneStore).
 -- Coordinates are 0-1, as the client's map API uses.
---   entrance pin: kind ("Dungeon" | "Raid"), instanceKey (map ID or wing slug), name, x, y, minLevel, maxLevel
---   flight pin:   kind = "FlightPath", faction ("Alliance" | "Horde" | "Neutral"), name, x, y
---   zone:         minLevel, maxLevel, fishing
+--   entrance pin:  kind ("Dungeon" | "Raid"), instanceKey (map ID or wing slug), name, x, y, minLevel, maxLevel
+--   flight pin:    kind = "FlightPath", faction ("Alliance" | "Horde" | "Neutral"), name, x, y
+--   transport pin: kind = "Transport", vehicle ("boat" | "zeppelin" | "tram" | "air"), faction (as a flight pin's),
+--                  name, destinationNames (list), x, y
+--   zone:          minLevel, maxLevel, fishing
 -- ============================================================================
 local addonName, ns = ...
 
@@ -87,6 +90,24 @@ function MapAccess:GetFlightPins(uiMapID)
                 name = flights:GetLabel(key), x = node.x, y = node.y,
             }
         end
+    end
+    return pins
+end
+
+--- Boat, zeppelin and tram stop pins on one map.
+function MapAccess:GetTransportPins(uiMapID)
+    local stops = StoreAccess:Get("TransportStopStore")
+    local pins = {}
+    for _, key in ipairs(stops and stops:FindBy("uiMapID", uiMapID) or {}) do
+        local stop = stops:Get(key)
+        local destinationNames = {}
+        for i, destinationKey in ipairs(stop.destinationKeys) do
+            destinationNames[i] = stops:GetLabel(destinationKey)
+        end
+        pins[#pins + 1] = {
+            kind = "Transport", vehicle = stop.vehicle, faction = stop.faction or "Neutral",
+            name = stops:GetLabel(key), destinationNames = destinationNames, x = stop.x, y = stop.y,
+        }
     end
     return pins
 end

@@ -125,6 +125,8 @@ ns.DataStore.TagRegistry:SetTags({
     ["soul-bag"] = { label = "Soul Bag", group = "subtype", stores = { "item" }, computed = true },
     ["herb-bag"] = { label = "Herb Bag", group = "subtype", stores = { "item" }, computed = true },
     ["enchanting-bag"] = { label = "Enchanting Bag", group = "subtype", stores = { "item" }, computed = true },
+    ["reagent-bag"] = { label = "Reagent Bag", group = "subtype",
+        stores = { "item" }, computed = true, synonyms = { "reagent bags" } },
     ["quiver"] = { label = "Quiver", group = "subtype", stores = { "item" }, computed = true },
     ["ammo-pouch"] = { label = "Ammo Pouch", group = "subtype", stores = { "item" }, computed = true },
     ["blacksmithing"] = { label = "Blacksmithing", group = "subtype", stores = { "item" }, computed = true },

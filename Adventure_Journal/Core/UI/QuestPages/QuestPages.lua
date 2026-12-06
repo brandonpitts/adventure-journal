@@ -141,15 +141,23 @@ function QuestPages:Select(sections, selectedID)
     return first
 end
 
---- The list's rows by section, for QuestButtonList: `{ { header, dividerBefore, rows = { row } } }` (`header` the
---- section's title, or nil).
+--- The questline `quest` shows in `owner`, or nil: the whole one in an instance, else the one ending in the quest.
+function QuestPages:Questline(quest, owner)
+    if owner.instanceID then
+        return Feed:GetInstanceQuestline(quest.id)
+    end
+    return Feed:GetQuestline(quest.id)
+end
+
+--- An instance's list rows by section, for QuestButtonList: `{ { header, dividerBefore, rows = { row } } }`
+--- (`header` the section's title, or nil).
 --- row: `{ quest, name, level, levelText, isQuestline, isCompleted, isActive, isSelected }`.
 function QuestPages:Rows(sections, selected)
     local out = {}
     for _, entry in ipairs(sections) do
         local rows = {}
         for _, quest in ipairs(entry.quests) do
-            local questline = Feed:GetQuestline(quest.id)
+            local questline = Feed:GetInstanceQuestline(quest.id)
             local isActive = Feed:IsQuestActive(quest.id)
             for _, step in ipairs((not isActive and questline) or {}) do
                 isActive = isActive or Feed:IsQuestActive(step.id)
@@ -194,7 +202,7 @@ function QuestPages:Header(quest, owner)
     end
     if quest.giver and quest.giver.kind ~= "npc" then
         parts[#parts + 1] = self:T("itemDrop")
-    elseif quest.isQuestline then
+    elseif quest.isQuestline or self:Questline(quest, owner) then
         parts[#parts + 1] = self:T("questline")
     end
     return { title = self:Slot("quest.title", quest), meta = concat(parts, self:T("metaSeparator")),

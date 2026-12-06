@@ -22,14 +22,20 @@ local format = string.format
 -- ----------------------------------------------------------------------------
 local Styles = {
     -- A major section header in the instance lists ("Tier 1"): centered between the two halves of its line, `gap`
-    -- px from each; outlined for weight (Friz Quadrata has no bold face)
-    LIST_HEADER = { font = "GameFontNormalLarge", size = 18, flags = "OUTLINE", gap = 12 },
+    -- px from each; outlined for weight (Friz Quadrata has no bold face). The line is `lineThickness` px thick
+    -- and each half fades out over its last `lineFade` px at both ends.
+    LIST_HEADER = { font = "GameFontNormalLarge", size = 18, flags = "OUTLINE", gap = 12, lineThickness = 2,
+        lineFade = 60 },
 
     -- Colors: { r, g, b } or { r, g, b, a }
     COLORS = {
         -- Signature divider: bronze highlight line and recessed shadow line
         DIVIDER_HIGHLIGHT = { 0.65, 0.52, 0.28, 0.80 },
         DIVIDER_SHADOW = { 0.08, 0.06, 0.04, 0.55 },
+        -- A list group header's line: the Settings panel's line color
+        LIST_HEADER_LINE = { 0.84, 0.62, 0.42, 0.65 },
+        -- Every dividing line on a light background (the Parchment theme): dark bronze
+        DIVIDER_ON_LIGHT = { 0.30, 0.19, 0.07, 0.95 },
         -- Medallion: the dark well behind the icon and the hover glow
         MEDALLION_WELL = { 0.04, 0.04, 0.03, 0.96 },
         MEDALLION_GLOW = { 1.0, 0.92, 0.65, 0.35 },

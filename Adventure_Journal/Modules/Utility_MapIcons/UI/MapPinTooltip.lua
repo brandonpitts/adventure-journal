@@ -1,7 +1,8 @@
 -- ============================================================================
 -- Utility_MapIcons - UI/MapPinTooltip.lua
 -- A pin's tooltip: an entrance's name, kind and levels with the click hint,
--- or a flight point's name and faction.
+-- a flight point's name and faction, or a transport stop's name, faction,
+-- vehicle and destinations.
 -- ============================================================================
 local addonName, parent = ...
 local ns = parent.MapIcons or {} ; parent.MapIcons = ns
@@ -10,6 +11,7 @@ local ns = parent.MapIcons or {} ; parent.MapIcons = ns
 -- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local GameTooltip = GameTooltip
+local ipairs = ipairs
 local tostring = tostring
 
 -- ----------------------------------------------------------------------------
@@ -17,18 +19,20 @@ local tostring = tostring
 -- ----------------------------------------------------------------------------
 local Templates = parent.Templates
 local Styles = parent.UI.Styles
--- The base template's text key for an entrance pin's kind, and for a flight path pin's faction, and the faction's
--- Styles color
+local FACTION_COLOR = ns.Constants.FACTION_COLOR
+-- The base template's text key for an entrance pin's kind, a flight path pin's faction, and a transport pin's
+-- faction and vehicle
 local KIND_TEXT = { Dungeon = "mapDungeon", Raid = "mapRaid" }
 local FLIGHT_TEXT = { Alliance = "mapFlightAlliance", Horde = "mapFlightHorde", Neutral = "mapFlightNeutral" }
-local FLIGHT_COLOR = { Alliance = "MAP_FLIGHT_ALLIANCE", Horde = "MAP_FLIGHT_HORDE", Neutral = "GOLD" }
+local FACTION_TEXT = { Alliance = "mapAlliance", Horde = "mapHorde", Neutral = "mapNeutral" }
+local VEHICLE_TEXT = { boat = "mapBoat", zeppelin = "mapZeppelin", tram = "mapTram", air = "mapAirTransport" }
 
 -- ----------------------------------------------------------------------------
 -- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local MapPinProvider = ns.MapPinProvider
 
---- Shows `pin`'s tooltip: an entrance's name, kind, levels and click hint, or a flight point's name and faction.
+--- Shows `pin`'s tooltip.
 function MapPinProvider:ShowTooltip(pin)
     local data = pin.pinData
     if not data then
@@ -42,7 +46,19 @@ function MapPinProvider:ShowTooltip(pin)
         -- The flight point's name, then its faction in the faction's color
         Styles:TooltipLine(GameTooltip, data.name or Templates:BaseText("mapFlightPath"), "WHITE")
         local faction = FLIGHT_TEXT[data.faction] and data.faction or "Neutral"
-        Styles:TooltipLine(GameTooltip, Templates:BaseText(FLIGHT_TEXT[faction]), FLIGHT_COLOR[faction])
+        Styles:TooltipLine(GameTooltip, Templates:BaseText(FLIGHT_TEXT[faction]), FACTION_COLOR[faction])
+        GameTooltip:Show()
+        return
+    end
+
+    if data.kind == "Transport" then
+        -- The stop's name, its faction and vehicle in the faction's color, then where it goes
+        Styles:TooltipLine(GameTooltip, data.name, "WHITE")
+        Styles:TooltipLine(GameTooltip, Templates:BaseText(VEHICLE_TEXT[data.vehicle],
+            Templates:BaseText(FACTION_TEXT[data.faction])), FACTION_COLOR[data.faction])
+        for _, destinationName in ipairs(data.destinationNames) do
+            Styles:TooltipLine(GameTooltip, Templates:BaseText("mapTransportTo", destinationName), "WHITE")
+        end
         GameTooltip:Show()
         return
     end

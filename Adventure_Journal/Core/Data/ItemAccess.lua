@@ -4,8 +4,8 @@
 -- item info where loaded, our ItemStore for category, type label, usability
 -- and a stored name while the client's isn't loaded yet.
 --   item view: id, name (nil until known: the page words a stand-in), link, quality, texture,
---              category, typeLabel, equipLoc, itemType, itemSubType, classID, subclassID, isArmor (the armor item
---              class), isUsable (by the player)
+--              category, typeLabel, typeOrSlotLabel (the slot where the type is only "Miscellaneous"), equipLoc,
+--              itemType, itemSubType, classID, subclassID, isArmor (the armor item class), isUsable (by the player)
 -- ============================================================================
 local addonName, ns = ...
 
@@ -29,6 +29,16 @@ end
 -- ----------------------------------------------------------------------------
 local ItemAccess = {}
 
+--- The item's type label, or its slot label when the type is only "Miscellaneous" (rings, necklaces, trinkets,
+--- tabards).
+local function typeOrSlotLabel(items, itemID)
+    local label = items:GetTypeLabel(itemID)
+    if label == items.Rules.armorTypes[items.Rules.armorSubclasses.miscellaneous].label then
+        return items:GetSlotLabel(itemID) or label
+    end
+    return label
+end
+
 --- One item's view. `name` is the client's name, else our stored name, else nil.
 --- @param itemID number
 function ItemAccess:GetItem(itemID)
@@ -45,6 +55,7 @@ function ItemAccess:GetItem(itemID)
         itemType = itemType, itemSubType = itemSubType, equipLoc = equipLoc, classID = classID, subclassID = subclassID,
         category = (items and items:GetCategory(itemID)) or "MISC",
         typeLabel = items and items:GetTypeLabel(itemID),
+        typeOrSlotLabel = items and typeOrSlotLabel(items, itemID),
         isArmor = items ~= nil and classID ~= nil and classID == items.Rules.itemClasses.armor,
     }
 end
@@ -76,6 +87,12 @@ end
 function ItemAccess:GetSearchLabels(itemID)
     local items = itemStore()
     return items:GetSlotLabel(itemID), items:GetTypeLabel(itemID)
+end
+
+--- A special bag's type label ("Reagent Bag"), or nil.
+function ItemAccess:GetBagTypeLabel(itemID)
+    local items = itemStore()
+    return items and items:GetBagTypeLabel(itemID)
 end
 
 --- The item's required level, or nil.

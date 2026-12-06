@@ -86,7 +86,7 @@ function RewardGrid:CreateButton(parent)
     return row
 end
 
---- Fills a reward button with an item reward (`{ itemID, name, link, texture, quality, typeLabel, isLoaded }`);
+--- Fills a reward button with an item reward (`{ itemID, name, link, texture, quality, typeOrSlotLabel, isLoaded }`);
 --- `loadingText` shows while the client loads it.
 function RewardGrid:SetButton(row, reward, loadingText)
     row.itemID, row.spellID = reward.itemID, nil
@@ -96,7 +96,7 @@ function RewardGrid:SetButton(row, reward, loadingText)
     if reward.isLoaded then
         local r, g, b = GameApi:GetQualityColor(reward.quality or 1)
         row.nameText:SetTextColor(r, g, b)
-        row.subText:SetText(reward.typeLabel or "")
+        row.subText:SetText(reward.typeOrSlotLabel or "")
     else
         Styles:TextColor(row.nameText, "REWARD_LOADING")
         row.subText:SetText(loadingText)

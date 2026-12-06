@@ -23,6 +23,9 @@ ns.DataStore.QuestStore:SetOverrides({
       note = "Alternative to Hot and Itchy (8420), not a step after it." },
     { key = 8420, field = "requires", value = nil, type = "correction",
       note = "Alternative to An Imp's Request (8419), not a step after it." },
+    -- Agamaggan's Blood is done outside Razorfen Downs, though its data and objective text name the dungeon.
+    { key = 93604, field = "instanceIDs", value = nil, type = "correction",
+      note = "Not a dungeon quest: the Virulent Blood of Agamaggan is outside Razorfen Downs." },
     -- Dire Maul's class books: each turns in a class book for that class's reward
     { key = 7498, field = "tags", value = { "book" }, type = "addition", note = "Dire Maul class book (Rogue)." },
     { key = 7499, field = "tags", value = { "book" }, type = "addition", note = "Dire Maul class book (Warrior)." },

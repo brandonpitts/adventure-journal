@@ -43,8 +43,6 @@ Styles.ASSETS = {
     -- The keybind box's border, and the alert icon on the Settings banner and Advanced Searching's warning
     TOOLTIP_BORDER = "Interface\\Tooltips\\UI-Tooltip-Border",
     ALERT_ICON = "Interface\\DialogFrame\\UI-Dialog-Icon-AlertNew",
-    -- The Settings panel's horizontal line, under section headers in the instance lists
-    SECTION_LINE_ATLAS = "Options_HorizontalDivider",
     -- The game's favorites star (the Pet Journal's; Wowpedia Iconsmall-obj111), on favorite instance cards
     FAVORITE_ATLAS = "PetJournal-FavoritesIcon",
     -- A page header's faction crest

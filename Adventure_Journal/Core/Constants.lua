@@ -22,7 +22,7 @@ local addonName, ns = ...
 local Constants = {
     ADDON_NAME = addonName,
     TITLE = "Adventure Journal",
-    VERSION = "1.0.0",
+    VERSION = "1.1.0",
     AUTHOR = "Brandon (Endoria)",
 
     BINDING_HEADER = "JOURNALBASE",
@@ -135,6 +135,8 @@ local Constants = {
             showFlightPaths = true,
             useFactionColorsForFlightPaths = true,
             showEnemyFactionFlightPaths = false,
+            showTransports = true,
+            showEnemyFactionTransports = false,
             -- When dungeon and raid entrances show on the world map, and their books' Show on Map button
             dungeonIcons = "min_level",
             raidIcons = "min_level",

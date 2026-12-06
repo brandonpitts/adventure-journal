@@ -2,7 +2,8 @@
 -- Adventure Journal - Core/UI/Blocks/Divider.lua
 -- The signature divider: a 1px bronze highlight
 -- line beside a 1px shadow line, each fading out over its last 28px at both
--- ends. Horizontal dividers set their own height; vertical ones their width.
+-- ends. The highlight turns dark bronze on a light background. Horizontal
+-- dividers set their own height; vertical ones their width.
 -- ============================================================================
 local addonName, ns = ...
 
@@ -18,11 +19,11 @@ local CreateColor = CreateColor
 -- ----------------------------------------------------------------------------
 local Styles = ns.UI.Styles
 
---- One line of the divider: two fading end pieces and a solid middle, `offset` px in from the bar's edge.
-local function createLine(bar, horizontal, sublevel, offset, colorName)
+--- One line of the divider: two fading end pieces and a solid middle, `offset` px in from the bar's edge. Drawn in
+--- `colorName`, or `lightColorName` on a light background.
+local function createLine(bar, horizontal, sublevel, offset, colorName, lightColorName)
     local fade = Styles.SIZES.DIVIDER_FADE
     local white = Styles.ASSETS.WHITE_8X8
-    local r, g, b, a = Styles:Color(colorName)
     local first = bar:CreateTexture(nil, "ARTWORK", nil, sublevel)
     local last = bar:CreateTexture(nil, "ARTWORK", nil, sublevel)
     local middle = bar:CreateTexture(nil, "ARTWORK", nil, sublevel)
@@ -37,8 +38,6 @@ local function createLine(bar, horizontal, sublevel, offset, colorName)
         middle:SetHeight(1)
         middle:SetPoint("LEFT", first, "RIGHT", 0, 0)
         middle:SetPoint("RIGHT", last, "LEFT", 0, 0)
-        first:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, a))
-        last:SetGradient("HORIZONTAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0))
     else
         first:SetSize(1, fade)
         first:SetPoint("TOPLEFT", bar, "TOPLEFT", offset, 0)
@@ -47,11 +46,20 @@ local function createLine(bar, horizontal, sublevel, offset, colorName)
         middle:SetWidth(1)
         middle:SetPoint("TOPLEFT", first, "BOTTOMLEFT", 0, 0)
         middle:SetPoint("BOTTOMLEFT", last, "TOPLEFT", 0, 0)
-        -- Vertical gradients run bottom (first color) to top
-        first:SetGradient("VERTICAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0))
-        last:SetGradient("VERTICAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, a))
     end
-    middle:SetVertexColor(r, g, b, a)
+    ns.UI.WindowBackground:ColorLine(function(onLight)
+        local r, g, b, a = Styles:Color(onLight and lightColorName or colorName)
+        local clear, solid = CreateColor(r, g, b, 0), CreateColor(r, g, b, a)
+        if horizontal then
+            first:SetGradient("HORIZONTAL", clear, solid)
+            last:SetGradient("HORIZONTAL", solid, clear)
+        else
+            -- Vertical gradients run bottom (first color) to top
+            first:SetGradient("VERTICAL", solid, clear)
+            last:SetGradient("VERTICAL", clear, solid)
+        end
+        middle:SetVertexColor(r, g, b, a)
+    end)
 end
 
 -- ----------------------------------------------------------------------------
@@ -65,8 +73,8 @@ local Divider = {}
 function Divider:CreateHorizontal(parent, thickness)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetHeight(thickness or Styles.SIZES.DIVIDER_THICKNESS)
-    createLine(bar, true, 3, 1, "DIVIDER_HIGHLIGHT")
-    createLine(bar, true, 2, 2, "DIVIDER_SHADOW")
+    createLine(bar, true, 3, 1, "DIVIDER_HIGHLIGHT", "DIVIDER_ON_LIGHT")
+    createLine(bar, true, 2, 2, "DIVIDER_SHADOW", "DIVIDER_SHADOW")
     return bar
 end
 
@@ -76,8 +84,8 @@ end
 function Divider:CreateVertical(parent, thickness)
     local bar = CreateFrame("Frame", nil, parent)
     bar:SetWidth(thickness or Styles.SIZES.DIVIDER_THICKNESS)
-    createLine(bar, false, 3, 1, "DIVIDER_HIGHLIGHT")
-    createLine(bar, false, 2, 2, "DIVIDER_SHADOW")
+    createLine(bar, false, 3, 1, "DIVIDER_HIGHLIGHT", "DIVIDER_ON_LIGHT")
+    createLine(bar, false, 2, 2, "DIVIDER_SHADOW", "DIVIDER_SHADOW")
     return bar
 end
 

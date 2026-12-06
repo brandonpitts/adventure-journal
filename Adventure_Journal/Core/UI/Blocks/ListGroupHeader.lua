@@ -1,8 +1,7 @@
 -- ============================================================================
 -- Adventure Journal - Core/UI/Blocks/ListGroupHeader.lua
--- A list group's header: its title centered between the two halves of the
--- Settings panel's line (Styles.LIST_HEADER), each half fading out toward
--- the header's ends.
+-- A list group's header: its title centered between the two halves of a line
+-- (Styles.LIST_HEADER), each half fading out at both its ends.
 -- ============================================================================
 local addonName, ns = ...
 
@@ -11,6 +10,8 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
 local CreateFrame = CreateFrame
+local CreateColor = CreateColor
+local PixelUtil = PixelUtil
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
@@ -18,29 +19,33 @@ local CreateFrame = CreateFrame
 local Styles = ns.UI.Styles
 local HEIGHT = 26 -- the title with the line on either side
 
---- The Settings panel's line across `bar`, fading out evenly at both ends: the atlas fades at its left end only,
---- so the line is that faded half, then the same half mirrored.
+--- A line across `bar`: two fading end pieces and a solid middle. Its thickness is a whole number of screen pixels and
+--- the game's pixel snapping is off (it rounds the line's two edges separately, changing its thickness as the list
+--- scrolls), so the line is equally thick wherever it lands on the screen.
 local function fadingLine(bar)
-    local info, file = ns.GameApi:GetAtlasInfo(Styles.ASSETS.SECTION_LINE_ATLAS)
-    if not info then
-        return
+    local style = Styles.LIST_HEADER
+    local first = bar:CreateTexture(nil, "ARTWORK")
+    local last = bar:CreateTexture(nil, "ARTWORK")
+    local middle = bar:CreateTexture(nil, "ARTWORK")
+    for _, piece in ipairs({ first, last, middle }) do
+        piece:SetTexture(Styles.ASSETS.WHITE_8X8)
+        piece:SetSnapToPixelGrid(false)
+        piece:SetTexelSnappingBias(0)
+        PixelUtil.SetHeight(piece, style.lineThickness, style.lineThickness)
     end
-    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    local mid = (l + r) / 2
-    for i = 1, 2 do
-        local piece = bar:CreateTexture(nil, "ARTWORK")
-        piece:SetTexture(file)
-        piece:SetHeight(info.height or 1)
-        if i == 1 then
-            piece:SetTexCoord(l, mid, t, b)
-            piece:SetPoint("LEFT", bar, "LEFT", 0, 0)
-            piece:SetPoint("RIGHT", bar, "CENTER", 0, 0)
-        else
-            piece:SetTexCoord(mid, l, t, b)
-            piece:SetPoint("LEFT", bar, "CENTER", 0, 0)
-            piece:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
-        end
-    end
+    first:SetWidth(style.lineFade)
+    first:SetPoint("LEFT", bar, "LEFT", 0, 0)
+    last:SetWidth(style.lineFade)
+    last:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+    middle:SetPoint("LEFT", first, "RIGHT", 0, 0)
+    middle:SetPoint("RIGHT", last, "LEFT", 0, 0)
+    ns.UI.WindowBackground:ColorLine(function(onLight)
+        local r, g, b, a = Styles:Color(onLight and "DIVIDER_ON_LIGHT" or "LIST_HEADER_LINE")
+        local clear, solid = CreateColor(r, g, b, 0), CreateColor(r, g, b, a)
+        first:SetGradient("HORIZONTAL", clear, solid)
+        last:SetGradient("HORIZONTAL", solid, clear)
+        middle:SetVertexColor(r, g, b, a)
+    end)
 end
 
 -- ----------------------------------------------------------------------------

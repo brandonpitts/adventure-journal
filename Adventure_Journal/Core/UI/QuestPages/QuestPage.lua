@@ -10,7 +10,7 @@
 --            { kind = "requirements", header, body }
 --            { kind = "unlocks", header, body }
 --            { kind = "rewards", header, xpText, items, caption, spells, spellCaption, loading }
---   rewards: items `{ itemID, name, link, texture, quality, typeLabel, isLoaded }`,
+--   rewards: items `{ itemID, name, link, texture, quality, typeOrSlotLabel, isLoaded }`,
 --            spells `{ spellID, name, icon, isLoaded }` (RewardGrid)
 -- ============================================================================
 local addonName, ns = ...
@@ -41,7 +41,8 @@ end
 local function itemReward(page, itemID)
     local item = ns.Data.ItemAccess:GetItem(itemID)
     return { itemID = itemID, name = item.name or page:T("unnamedItem", itemID), link = item.link,
-        texture = item.texture, quality = item.quality, typeLabel = item.typeLabel, isLoaded = item.name ~= nil }
+        texture = item.texture, quality = item.quality, typeOrSlotLabel = item.typeOrSlotLabel,
+        isLoaded = item.name ~= nil }
 end
 
 --- A giver row's pin: the giver's map point unless it's inside an instance, and why there's none.
@@ -204,13 +205,13 @@ function QuestPages:Sections(quest, owner, isStep)
     return sections
 end
 
---- The quest page for `quest` in `owner`: its questline's steps when it ends a questline, else its own sections.
+--- The quest page for `quest` in `owner`: its questline's steps (QuestPages:Questline), else its own sections.
 function QuestPages:Page(quest, owner)
     local page = { questID = quest.id, pinText = {
         title = self:T("pinTitle"), coords = self:T("pinCoords"), hint = self:T("pinHint"),
         unavailable = self:T("pinUnavailable"), target = self:T("pinTarget"),
     } }
-    local questline = Feed:GetQuestline(quest.id)
+    local questline = self:Questline(quest, owner)
     if not (questline and #questline > 1) then
         page.sections = self:Sections(quest, owner, false)
         return page

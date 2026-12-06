@@ -40,8 +40,8 @@ local MapIconsModule = {
     id = ns.Constants.MODULE_ID,
     title = ns.Constants.TITLE,
     addonName = "Utility_MapIcons",
-    description = "Marks dungeon and raid entrances and flight paths on the world map, with each zone's levels "
-        .. "and fishing skill under its name.",
+    description = "Marks dungeon and raid entrances, flight paths, boats, zeppelins and trams on the world map, with "
+        .. "each zone's levels and fishing skill under its name.",
     icon = "Interface\\Icons\\INV_Misc_Map02",
     order = 900,
     isUtility = true,

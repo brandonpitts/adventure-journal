@@ -2,7 +2,7 @@
 ## Title: Adventure Journal
 ## Notes: In-game adventure guide for WoW Forever: dungeons, raids, their quests and loot, collectibles, and more.
 ## Author: Brand
-## Version: 1.0.0
+## Version: 1.1.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## SavedVariables: JournalBaseDB
 
@@ -132,6 +132,7 @@ Modules\Utility_DataStore\Stores\QuestStore\Texts2.lua
 Modules\Utility_DataStore\Stores\QuestStore\TextOverrides.lua
 Modules\Utility_DataStore\Stores\QuestStore\DisplayOverrides.lua
 Modules\Utility_DataStore\Stores\QuestStore\QuestTags.lua
+Modules\Utility_DataStore\Stores\QuestStore\QuestFollowUps.lua
 Modules\Utility_DataStore\Stores\FixtureStore\Schema.lua
 Modules\Utility_DataStore\Stores\FixtureStore\Data.lua
 Modules\Utility_DataStore\Stores\FixtureStore\Overrides.lua
@@ -157,6 +158,11 @@ Modules\Utility_DataStore\Stores\FlightPointStore\Data.lua
 Modules\Utility_DataStore\Stores\FlightPointStore\Overrides.lua
 Modules\Utility_DataStore\Stores\FlightPointStore\Texts.lua
 Modules\Utility_DataStore\Stores\FlightPointStore\TextOverrides.lua
+Modules\Utility_DataStore\Stores\TransportStopStore\Schema.lua
+Modules\Utility_DataStore\Stores\TransportStopStore\Data.lua
+Modules\Utility_DataStore\Stores\TransportStopStore\Overrides.lua
+Modules\Utility_DataStore\Stores\TransportStopStore\Texts.lua
+Modules\Utility_DataStore\Stores\TransportStopStore\TextOverrides.lua
 Modules\Utility_DataStore\Stores\LocationStore\Schema.lua
 Modules\Utility_DataStore\Stores\LocationStore\Data.lua
 Modules\Utility_DataStore\Stores\LocationStore\Overrides.lua

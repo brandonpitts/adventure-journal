@@ -86,6 +86,15 @@ ns.Templates:Register("base", {
         mapFlightAlliance = "Alliance Flight Path",
         mapFlightHorde = "Horde Flight Path",
         mapFlightNeutral = "Neutral Flight Path",
+        -- A transport pin's faction, its vehicle line (filled with the faction) and a line per destination
+        mapAlliance = "Alliance",
+        mapHorde = "Horde",
+        mapNeutral = "Neutral",
+        mapBoat = "%s Boat",
+        mapZeppelin = "%s Zeppelin",
+        mapTram = "%s Tram",
+        mapAirTransport = "%s Air Transport",
+        mapTransportTo = "To %s",
         zoneFishing = "Fishing %s",
     },
 })

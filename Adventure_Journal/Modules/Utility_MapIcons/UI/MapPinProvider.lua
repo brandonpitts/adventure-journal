@@ -48,7 +48,7 @@ local MapPinProvider = {
     -- The Map Icons settings the pins read: a change to one redraws them (Core's listener)
     SETTINGS = {
         dungeonIcons = true, raidIcons = true, showFlightPaths = true, useFactionColorsForFlightPaths = true,
-        showEnemyFactionFlightPaths = true,
+        showEnemyFactionFlightPaths = true, showTransports = true, showEnemyFactionTransports = true,
     },
 }
 
@@ -78,7 +78,15 @@ function MapPinProvider:AddPin(pinData)
 
     pin:SetScale(Constants.PIN.POI_SCALE / _G.WorldMapFrame:GetCanvasScale())
 
-    if pinData.kind == "FlightPath" then
+    if pinData.kind == "Transport" then
+        pin:SetSize(Constants.PIN.TRANSPORT_SIZE, Constants.PIN.TRANSPORT_SIZE)
+        local atlas = Constants.TRANSPORT_ATLAS[pinData.faction]
+        pin.Texture:SetAtlas(atlas)
+        Styles:Tint(pin.Texture, "WHITE")
+        pin.Highlight:SetAtlas(atlas)
+        Styles:Tint(pin.Highlight, "MAP_FLIGHT_HIGHLIGHT")
+        pin.Highlight:Hide()
+    elseif pinData.kind == "FlightPath" then
         pin:SetSize(Constants.PIN.FLIGHT_SIZE, Constants.PIN.FLIGHT_SIZE)
 
         local useFactionColors = parent.Settings:Get(MODULE_ID, "useFactionColorsForFlightPaths") == true
@@ -139,16 +147,24 @@ function MapPinProvider:Refresh()
     end
 
     -- 2. Flight Path Pins
-    local showFlight = parent.Settings:Get(MODULE_ID, "showFlightPaths") == true
-    local showEnemy = parent.Settings:Get(MODULE_ID, "showEnemyFactionFlightPaths") == true
+    if parent.Settings:Get(MODULE_ID, "showFlightPaths") == true then
+        self:AddFactionPins(parent.Data.MapAccess:GetFlightPins(mapID), "showEnemyFactionFlightPaths")
+    end
 
-    if showFlight then
-        local playerFaction = parent.GameApi:GetPlayerFaction() or "Neutral"
-        for _, fp in ipairs(parent.Data.MapAccess:GetFlightPins(mapID)) do
-            local isEnemy = (fp.faction ~= "Neutral" and fp.faction ~= playerFaction)
-            if not isEnemy or showEnemy then
-                self:AddPin(fp)
-            end
+    -- 3. Boat, Zeppelin and Tram Pins
+    if parent.Settings:Get(MODULE_ID, "showTransports") == true then
+        self:AddFactionPins(parent.Data.MapAccess:GetTransportPins(mapID), "showEnemyFactionTransports")
+    end
+end
+
+--- Adds `pins`, leaving out the enemy faction's unless the setting `showEnemyKey` is on.
+function MapPinProvider:AddFactionPins(pins, showEnemyKey)
+    local showEnemy = parent.Settings:Get(MODULE_ID, showEnemyKey) == true
+    local playerFaction = parent.GameApi:GetPlayerFaction() or "Neutral"
+    for _, pinData in ipairs(pins) do
+        local isEnemy = pinData.faction ~= "Neutral" and pinData.faction ~= playerFaction
+        if not isEnemy or showEnemy then
+            self:AddPin(pinData)
         end
     end
 end

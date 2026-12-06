@@ -2,10 +2,10 @@
 -- Adventure Journal - Core/Data/CollectibleSearch.lua
 -- Whether a collectible matches the header search: its item (by name, or by
 -- the item's tags with Advanced Searching), else for a simple query any of
--- its words: its name, where it comes from (its quests' names, its vendors'
--- names, the boss, creature or dungeon that drops it, its Blizzard Shop
--- pack) and the words the page
--- adds (its collection's and source's names).
+-- its words: its name, a special bag's type ("Reagent Bag"), where it comes
+-- from (its quests' names, its vendors' names, the boss, creature or dungeon
+-- that drops it, its Blizzard Shop pack) and the words the page adds (its
+-- collection's and source's names).
 -- ============================================================================
 local addonName, ns = ...
 
@@ -28,7 +28,7 @@ local function add(list, text)
     end
 end
 
--- `view`'s own words: its name and the names of where it comes from
+-- `view`'s own words: its name, a special bag's type and the names of where it comes from
 local function sourceWords(view)
     local known = wordsByKey[view.key]
     if known then
@@ -37,6 +37,7 @@ local function sourceWords(view)
     local Feed, words = ns.Data.CollectibleAccess, {}
     local complete = view.name ~= nil
     add(words, view.name)
+    add(words, view.itemID and ns.Data.ItemAccess:GetBagTypeLabel(view.itemID))
     for _, questID in ipairs(view.questIDs or {}) do
         local name = ns.Data.QuestAccess:GetQuest(questID).name
         complete = complete and name ~= nil

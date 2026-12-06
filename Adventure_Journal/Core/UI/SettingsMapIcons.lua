@@ -1,8 +1,8 @@
 -- ============================================================================
 -- Adventure Journal - Core/UI/SettingsMapIcons.lua
 -- The Settings panel's "Map Icons" section, last on the page: zone and
--- fishing levels, flight paths, and when dungeon and raid entrances show on
--- the world map (the same settings decide the books' Show on Map button).
+-- fishing levels, flight paths, boats, zeppelins and trams, and when dungeon
+-- and raid entrances show on the world map (the same settings decide the books' Show on Map button).
 -- The Map Icons module redraws its pins when one of these changes.
 -- ============================================================================
 local addonName, ns = ...
@@ -87,7 +87,21 @@ function SettingsPanel:CreateMapIconsSection(panel, above)
             .. "disabled, only your faction's and neutral flight paths are displayed.",
     })
 
-    local anchor, offsetX, offsetY = enemy.label, -18, -24
+    local transports = self:CreateCheckboxRow(panel, {
+        namespace = NAMESPACE, key = "showTransports", label = "Show Boats, Zeppelins, and Trams on World Map",
+        anchor = { "TOPLEFT", enemy.label, "BOTTOMLEFT", -18, -18 },
+        tooltip = "When enabled, boat docks, zeppelin towers, and tram stations are marked on the World Map: Alliance "
+            .. "in blue, Horde in red, and neutral in gold.",
+    })
+    local enemyTransports = self:CreateCheckboxRow(panel, {
+        namespace = NAMESPACE, key = "showEnemyFactionTransports",
+        label = "Show Enemy Faction Boats, Zeppelins, and Trams",
+        anchor = { "TOPLEFT", transports.label, "BOTTOMLEFT", 18, -16 }, parent = transports,
+        tooltip = "When enabled, the opposing faction's boats, zeppelins, and trams are shown on your map. When "
+            .. "disabled, only your faction's and neutral ones are displayed.",
+    })
+
+    local anchor, offsetX, offsetY = enemyTransports.label, -18, -24
     for _, entrance in ipairs(ENTRANCES) do
         local label = self:CreateDropdownRow(panel, {
             namespace = NAMESPACE, key = entrance.key, options = ENTRANCE_OPTIONS, label = entrance.label,

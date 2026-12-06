@@ -78,7 +78,7 @@ function CollectiblePages:LootSection(itemID, collection)
         loading = self:T("loading"),
         items = { { itemID = itemID, name = item.name or self:T("unnamedItem", itemID), link = item.link,
             texture = item.texture,
-            quality = item.quality, typeLabel = item.typeLabel, isLoaded = item.name ~= nil } } }
+            quality = item.quality, typeOrSlotLabel = item.typeOrSlotLabel, isLoaded = item.name ~= nil } } }
 end
 
 --- A boss's lead link: opens its page on the Dungeons or Raids tab (Links), only while that tab is on. `{ onClick,

@@ -54,6 +54,11 @@ ns.DataStore.ItemStore.Rules = {
         INVTYPE_QUIVER         = { label = "Quiver",           tags = { "quiver", "container" } },
     },
 
+    -- Subclass ID within item class 1 (containers): the special bags
+    containerTypes = {
+        [11] = { label = "Reagent Bag", tags = { "reagent-bag", "reagent" } },
+    },
+
     -- Subclass ID within item class 2 (weapons)
     weaponTypes = {
         [0]  = { label = "One-Handed Axe",   short = "1H Axe",   tags = { "axe", "one-hand", "weapon" } },

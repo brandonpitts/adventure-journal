@@ -47,6 +47,8 @@ end
 local WindowBackground = {
     inset = nil,
     picture = nil,
+    lineColorers = {},    -- the dividing lines' coloring functions (ColorLine)
+    linesUseInk = nil,    -- whether the lines were last colored for a light background
 }
 
 --- Whether the Forever theme is chosen, so pages use the game's Forever widgets.
@@ -71,6 +73,25 @@ function WindowBackground:ColorBodyText(fontString, r, g, b)
     else
         fontString:SetTextColor(r, g, b)
         fontString:SetShadowOffset(1, -1)
+    end
+end
+
+--- Colors a dividing line for the background, now and whenever the theme changes.
+--- @param colorLine function called with whether the background is light
+function WindowBackground:ColorLine(colorLine)
+    self.lineColorers[#self.lineColorers + 1] = colorLine
+    colorLine(self:UsesInk())
+end
+
+--- Recolors every dividing line when the theme turns from dark to light or back.
+function WindowBackground:RecolorLines()
+    local usesInk = self:UsesInk()
+    if usesInk == self.linesUseInk then
+        return
+    end
+    self.linesUseInk = usesInk
+    for _, colorLine in ipairs(self.lineColorers) do
+        colorLine(usesInk)
     end
 end
 
@@ -131,6 +152,7 @@ function WindowBackground:Apply()
     for _, child in ipairs({ stoneFrame:GetChildren() }) do
         child:SetShown(showFiligree)
     end
+    self:RecolorLines()
 end
 
 -- ----------------------------------------------------------------------------

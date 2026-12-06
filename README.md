@@ -13,7 +13,7 @@
 * **Planned Ecosystem Modules**: Active development roadmap includes a Set Items module next (Classic and WoW Forever armor sets, their pieces and where each comes from), then Primary & Secondary Professions (recipes, reagents, and trainer sources).
 * **Collections & Collectibles**: Bags, mounts, pets, toys, keepsakes, titles and cosmetics worth seeking out, each with where it comes from: the quest that gives it, the boss or creature that drops it, the vendor who sells it and the reputation they ask for, or the Blizzard Shop pack it comes in. One-click map pins lead the way, and everything you've already collected is checked off.
 * **Dungeon Item Lists & Encounters**: Comprehensive directories across Classic Dungeons and WoW Forever Dungeons, with an extensible catalog built to seamlessly incorporate any future added instances, boss rosters, lore backgrounds, and encounter item drops.
-* **Game Enhancements**: Adventure-focused game enhancements with cross-module integration: native Blizzard map pin system integration for dungeon entrance portals, planned travel lane markers for zeppelins and boats, and more.
+* **Game Enhancements**: Adventure-focused game enhancements with cross-module integration: native Blizzard map pin system integration for dungeon entrance portals, world map markers for boat, zeppelin, tram and air transport stops, and more.
 * **Real-Time Live Search**: Fast, responsive search filtering across dungeons, boss encounters, aliases, and specific item drops, with automatic cross-module encounter discovery.
 * **Raid Journal & Attunements**: WoW Forever's raids grouped by raid tier, with group sizes, bosses and attunement questlines: Onyxia's Lair today, with Hyjal Summit and The Barrow Deeps ready for when they open. Built on the same page design as the dungeons, so new raids arrive as data.
 
@@ -27,13 +27,13 @@ Adventure Journal was developed through agentic AI workflows to assist, explore,
 
 ## Quick Installation
 
-1. Download **[`Adventure_Journal-v1.0.0.zip`](Adventure_Journal-v1.0.0.zip)**.
+1. Download **[`Adventure_Journal-v1.1.0.zip`](Adventure_Journal-v1.1.0.zip)**.
 2. Extract the archive into your WoW Forever AddOns directory:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\
    ```
    > **Tip:** You can easily locate your game folder by clicking the gear icon next to the Play button in the Battle.net launcher for your WoW Forever client and selecting **"Show in Explorer"**.
-3. Confirm that the folder is named `Adventure_Journal` (not `Adventure_Journal-v1.0.0` or a nested folder).
+3. Confirm that the folder is named `Adventure_Journal` (not `Adventure_Journal-v1.1.0` or a nested folder).
 4. Launch or `/reload` in World of Warcraft.
 5. Open your journal with `/aj`, `/journal`, or by clicking the gold Minimap button!
 
@@ -41,6 +41,7 @@ Adventure Journal was developed through agentic AI workflows to assist, explore,
 
 ## Changelog & Release History
 
+* **`v1.1.0`**: Boat, zeppelin, tram and air transport stops on the world map, each showing where it goes, with settings to hide them or show the enemy faction's too. Dungeon and raid questlines now continue past the instance quest, reward rings, necklaces, trinkets and tabards name their slot instead of "Miscellaneous", reagent bags can be searched for, dividing lines are clearer (especially on Parchment), and Agamaggan's Blood is no longer listed as a Razorfen Downs quest.
 * **`v1.0.0`**: The Collectibles tab: bags, mounts, pets, toys, keepsakes, titles, shirts, tabards and transmog, each with the quest, drop, vendor or Blizzard Shop pack it comes from, map pins, vendor reputations, and everything you've already collected checked off. Also: Lower and Upper Blackrock Spire listed separately (Upper with the raids), quests limited to certain races shown only to them (a new Show Other Races' Dungeon & Raid Quests setting shows them all), and scroll and search fixes.
 * **`v0.13.0`**: Favorite dungeons and wings (right-click a card) with an optional Favorites section, richer tooltips on instance cards, nearly 200 more dungeon quests, quests now shown only to the faction and class that can take them, class crests on class quests, and a new Show All Class Quests setting; Show Both Factions' Instance Quests now applies to raids too.
 * **`v0.12.1`**: Fixed an error when opening the Journal inside a dungeon or raid; inside instances the Journal now uses its own boss and NPC names.

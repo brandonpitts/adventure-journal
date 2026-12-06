@@ -39,7 +39,9 @@ local function createHeader(parent)
     line:SetPoint("BOTTOMLEFT", hdr, "BOTTOMLEFT", 2, 2)
     line:SetPoint("BOTTOMRIGHT", hdr, "BOTTOMRIGHT", -4, 2)
     line:SetTexture(Styles.ASSETS.WHITE_8X8)
-    Styles:Tint(line, "SECTION_LINE")
+    ns.UI.WindowBackground:ColorLine(function(onLight)
+        Styles:Tint(line, onLight and "DIVIDER_ON_LIGHT" or "SECTION_LINE")
+    end)
     return hdr
 end
 
