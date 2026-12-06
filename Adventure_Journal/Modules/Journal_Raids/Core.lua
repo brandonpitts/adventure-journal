@@ -6,21 +6,21 @@ local addonName, parent = ...
 local ns = parent.Raids or {} ; parent.Raids = ns
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 -- (None required)
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 -- (None required)
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local RaidsModule = parent.UI.InstanceModule:Register(ns, "Raids", ns.Constants, ns.UI.MainView)
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.Module = RaidsModule

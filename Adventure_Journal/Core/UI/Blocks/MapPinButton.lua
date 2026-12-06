@@ -12,14 +12,13 @@ local addonName, ns = ...
 local format = string.format
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
 local SetCursor = SetCursor
 local ResetCursor = ResetCursor
-local SOUNDKIT = SOUNDKIT
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+local Styles = ns.UI.Styles
 local SIZE = 36
 local PIN_AVAILABLE = "Waypoint-MapPin-Untracked"
 local PIN_UNAVAILABLE = "Waypoint-MapPin-Tracked"
@@ -31,22 +30,22 @@ end
 
 local function onEnter(btn)
     if btn.isAvailable then
-        SetCursor("Interface\\CURSOR\\Point")
-        btn.icon:SetVertexColor(1.0, 0.95, 0.60, 1.0)
+        SetCursor(Styles.ASSETS.POINTER_CURSOR)
+        Styles:Tint(btn.icon, "ICON_HOVER")
     end
     local text = btn.text
     GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
     if btn.isAvailable then
-        GameTooltip:AddLine(text.title, 1.0, 0.82, 0.0)
+        Styles:TooltipLine(GameTooltip, text.title, "GOLD")
         if btn.targetLabel and btn.targetLabel ~= "" then
-            GameTooltip:AddLine(btn.targetLabel, 1.0, 1.0, 1.0, true)
+            Styles:TooltipLine(GameTooltip, btn.targetLabel, "WHITE", true)
         end
-        GameTooltip:AddLine(btn.coordText, 0.7, 0.7, 0.7)
-        GameTooltip:AddLine(text.hint, 0.25, 0.92, 0.32, true)
+        Styles:TooltipLine(GameTooltip, btn.coordText, "TOOLTIP_DETAIL")
+        Styles:TooltipLine(GameTooltip, text.hint, "TOOLTIP_HINT", true)
     else
-        GameTooltip:AddLine(text.unavailable, 0.75, 0.75, 0.75)
+        Styles:TooltipLine(GameTooltip, text.unavailable, "TOOLTIP_OFF")
         if btn.unavailableReason and btn.unavailableReason ~= "" then
-            GameTooltip:AddLine(btn.unavailableReason, 0.6, 0.6, 0.6, true)
+            Styles:TooltipLine(GameTooltip, btn.unavailableReason, "TOOLTIP_REASON", true)
         end
     end
     GameTooltip:Show()
@@ -55,7 +54,7 @@ end
 local function onLeave(btn)
     ResetCursor()
     if btn.isAvailable then
-        btn.icon:SetVertexColor(1.0, 1.0, 1.0, 1.0)
+        Styles:Tint(btn.icon, "WHITE")
     end
     GameTooltip:Hide()
 end
@@ -64,7 +63,7 @@ local function onClick(btn)
     if not btn.isAvailable then
         return
     end
-    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
+    ns.GameApi:PlaySound("PIN_TRACK")
     ns.GameApi:SetWaypoint(btn.mapID, btn.mapX, btn.mapY)
     ns.GameApi:OpenWorldMap(btn.mapID)
 end
@@ -89,7 +88,7 @@ function MapPinButton:Create(parent)
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetSize(SIZE, SIZE)
     hl:SetBlendMode("ADD")
-    hl:SetVertexColor(0.95, 0.80, 0.35, 0.35)
+    Styles:Tint(hl, "ICON_HIGHLIGHT")
     btn.hl = hl
     setOffset(btn, 0, 0)
 
@@ -108,7 +107,7 @@ function MapPinButton:Create(parent)
     return btn
 end
 
---- Points the pin at `mapData` (`{ mapID, x, y, label, targetName }`, x and y 0-1 or 0-100), or greys it out
+--- Points the pin at `mapData` (`{ mapID, x, y, label }`, x and y 0-1 or 0-100), or greys it out
 --- with `unavailableReason` when there is no usable map point. `text` is the tooltip's wording:
 --- `{ title, coords (a format for x and y), hint, unavailable, target (the label when there's none) }`.
 function MapPinButton:Configure(btn, mapData, fallbackLabel, unavailableReason, text)
@@ -120,19 +119,19 @@ function MapPinButton:Configure(btn, mapData, fallbackLabel, unavailableReason, 
         btn.icon:SetAtlas(PIN_AVAILABLE)
         btn.hl:SetAtlas(PIN_AVAILABLE)
         btn.icon:SetDesaturated(false)
-        btn.icon:SetVertexColor(1.0, 1.0, 1.0, 1.0)
+        Styles:Tint(btn.icon, "WHITE")
         btn.hl:SetBlendMode("ADD")
-        btn.hl:SetVertexColor(0.95, 0.80, 0.35, 0.35)
+        Styles:Tint(btn.hl, "ICON_HIGHLIGHT")
         btn.hl:SetAlpha(1.0)
         btn.mapID, btn.mapX, btn.mapY = mapData.mapID, mapData.x, mapData.y
-        btn.targetLabel = mapData.label or mapData.targetName or fallbackLabel or text.target
+        btn.targetLabel = mapData.label or fallbackLabel or text.target
         local nx = (mapData.x > 1) and (mapData.x / 100) or mapData.x
         local ny = (mapData.y > 1) and (mapData.y / 100) or mapData.y
         btn.coordText = format(text.coords, nx * 100, ny * 100)
     else
         btn.icon:SetAtlas(PIN_UNAVAILABLE)
         btn.icon:SetDesaturated(true)
-        btn.icon:SetVertexColor(0.40, 0.40, 0.40, 0.50)
+        Styles:Tint(btn.icon, "ICON_OFF")
         btn.hl:SetAlpha(0.0)
         btn.mapID, btn.mapX, btn.mapY, btn.targetLabel, btn.coordText = nil, nil, nil, nil, nil
     end

@@ -26,10 +26,9 @@ local HEADER_MARGIN = 8
 -- The first entry under every page: the top of the page
 local GENERAL = "General"
 
---- The game's Settings window's category list (not our ns.UI.SettingsPanel), or nil.
+--- The game's Settings window's category list (not our ns.UI.SettingsPanel).
 local function categoryList()
-    local blizzardPanel = _G.SettingsPanel
-    return blizzardPanel and blizzardPanel.GetCategoryList and blizzardPanel:GetCategoryList()
+    return _G.SettingsPanel:GetCategoryList()
 end
 
 --- Calls `onClick` (a frame later, after the list's own click) whenever `category`'s row in the Settings list is
@@ -37,11 +36,7 @@ end
 --- "Settings.CategoryChanged" comes then. Rows are pooled and their OnClick is set again on every redraw, so
 --- each row gets one OnMouseUp hook instead.
 local function hookRowClicks(category, onClick, owner)
-    local list = categoryList()
-    local scrollBox = list and list.ScrollBox
-    if not (scrollBox and scrollBox.ForEachFrame and ScrollUtil and ScrollUtil.AddAcquiredFrameCallback) then
-        return
-    end
+    local scrollBox = categoryList().ScrollBox
     local hooked = setmetatable({}, { __mode = "k" })
     local function hookRow(row)
         if hooked[row] then
@@ -49,7 +44,7 @@ local function hookRowClicks(category, onClick, owner)
         end
         hooked[row] = true
         row:HookScript("OnMouseUp", function(clicked, button)
-            local elementData = clicked.GetElementData and clicked:GetElementData()
+            local elementData = clicked:GetElementData()
             local data = elementData and elementData.data
             if button == "LeftButton" and data and data.category == category then
                 C_Timer.After(0, onClick)
@@ -61,7 +56,7 @@ local function hookRowClicks(category, onClick, owner)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local SettingsSections = {}
 
@@ -93,10 +88,7 @@ function SettingsSections:Register(category, panel, scrollFrame, scrollChild, se
             return
         end
         category:SetExpanded(true)
-        local list = categoryList()
-        if list and list.SetCurrentCategory then
-            list:SetCurrentCategory(category)
-        end
+        categoryList():SetCurrentCategory(category)
     end
     -- EventRegistry keeps one callback per owner, so each registered page gets its own
     local owner = {}

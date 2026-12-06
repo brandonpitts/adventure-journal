@@ -58,8 +58,8 @@
       margin: 0 auto;
     }
 
-    /* Top Early Development Notice Banner */
-    .early-dev-banner {
+    /* Top Project Notice Banner */
+    .project-notice-banner {
       background: linear-gradient(90deg, #2a1b08 0%, #3d260c 50%, #2a1b08 100%);
       border-bottom: 2px solid var(--border-gold);
       padding: 0.9rem 1.5rem;
@@ -79,18 +79,6 @@
       font-size: 0.94rem;
       color: #f5edd8;
       line-height: 1.5;
-    }
-
-    .banner-badge {
-      background: #c69b3a;
-      color: #0c0d10;
-      font-weight: 800;
-      font-size: 0.72rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 0.2rem 0.55rem;
-      border-radius: 4px;
-      flex-shrink: 0;
     }
 
     .banner-text strong {
@@ -728,14 +716,12 @@
 
 <body>
 
-  <!-- Top Early Development Notice Banner -->
-  <aside class="early-dev-banner" aria-label="Development Notice">
+  <!-- Top Project Notice Banner -->
+  <aside class="project-notice-banner" aria-label="Project Notice">
     <div class="banner-inner">
-      <span class="banner-badge">Early Development</span>
       <span class="banner-text">Adventure Journal is an independent project created for personal, close friend, and
         friend-of-friend use. Anyone is welcome to use it with that understanding! Report any issues to <strong>Brandon
           (Endoria)</strong>.</span>
-      <span class="banner-badge">Early Development</span>
     </div>
   </aside>
 
@@ -756,22 +742,22 @@
   <header>
     <a href="https://github.com/brandonpitts/adventure-journal" target="_blank" rel="noopener noreferrer"
       class="badge-version" title="View Source & Releases on GitHub">
-      Release v0.13.0 • WoW Forever Client <span class="badge-repo-arrow">↗</span>
+      Release v1.0.0 • WoW Forever Client <span class="badge-repo-arrow">↗</span>
     </a>
     <h1><span>Adventure Journal</span></h1>
     <p class="subtitle">A modular in-game journal framework for World of Warcraft Forever. Currently providing
-      comprehensive dungeon encounter and item lists and a raid journal, with planned modules for professions, class
-      quests, and more.</p>
+      comprehensive dungeon and raid journals with their bosses, loot and quests, and a collectibles journal, with a
+      planned module for professions, and more.</p>
 
     <div class="cta-container">
-      <a href="Adventure_Journal-v0.13.0.zip" class="btn-download">
+      <a href="Adventure_Journal-v1.0.0.zip" class="btn-download">
         <svg viewBox="0 0 24 24">
           <path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" />
         </svg>
         Download Adventure Journal
       </a>
       <div class="download-meta">
-        Version <code>0.13.0</code> • Extract directly to <code>Interface\AddOns\</code>
+        Version <code>1.0.0</code> • Extract directly to <code>Interface\AddOns\</code>
       </div>
       <p class="download-help-note">
         <strong>Important:</strong> It is strongly recommended when updating the Adventure_Journal that all old files and folders are completely removed before adding the newly downloaded ones.
@@ -800,8 +786,9 @@
         <h3>Dungeons, Bosses &amp; Loot</h3>
         <p>Every Classic and WoW Forever dungeon with its bosses, loot and lore. Open the Journal inside a dungeon and
           it goes straight to that dungeon, even to the exact wing you're standing in. Dungeon entrances appear on the world map through Blizzard's own map
-          pin system, and any dungeon page can show its entrance on the map in one click. Right-click a dungeon or
-          wing to keep it among your favorites at the top of the list.</p>
+          pin system, and any dungeon page can show its entrance on the map in one click. Every dungeon's and raid's
+          quests come with givers and turn-ins on the map and questlines that open to your next step. Right-click a
+          dungeon or wing to keep it among your favorites at the top of the list.</p>
       </div>
 
       <div class="card">
@@ -813,12 +800,12 @@
       </div>
 
       <div class="card">
-        <div class="card-tag">Quest Module</div>
-        <h3>Quests &amp; Questlines</h3>
-        <p>Every dungeon's and raid's quests in one place: quest givers and turn-ins with one-click map pins,
-          questlines that open to your next step, live tracking of active and completed quests, and a quest-log
-          button that jumps straight to a quest you're on. Class quests carry their class crest and show only to that
-          class; options show both factions' quests and every class's quests.</p>
+        <div class="card-tag">Collectibles Module</div>
+        <h3>Collections &amp; Collectibles</h3>
+        <p>Bags, mounts, pets, toys, keepsakes, titles and cosmetics worth seeking out, each with where it comes
+          from: the quest that gives it, the boss or creature that drops it, the vendor who sells it and the
+          reputation they ask for, or the Blizzard Shop pack it comes in. One-click map pins lead the way, and
+          everything you've already collected is checked off.</p>
       </div>
     </div>
 
@@ -877,12 +864,6 @@
     <div class="roadmap-grid">
       <div class="card roadmap-next">
         <div class="card-tag">Priority 1 • Next Up</div>
-        <h3>Standalone Quests Tab</h3>
-        <p>Dedicated Quests tab for class quests, collectible item quests, and elite quests like attunements. Quests are already available in the dungeon tab, but this tab will allow for quest searching and act as a place to view priority quests.</p>
-      </div>
-
-      <div class="card roadmap-post">
-        <div class="card-tag">Post-Release • After v1.0</div>
         <h3>Professions Module</h3>
         <p>A Professions tab for primary and secondary professions: recipe catalogs, crafting reagents, gathering
           nodes, and where to find each trainer. Built on the same page templates as the dungeon and raid pages.</p>
@@ -911,7 +892,7 @@
         <li>
           <div class="step-content">
             <strong>Download the Addon Zip</strong>
-            <p>Click the download button above to grab <code>Adventure_Journal-v0.13.0.zip</code>.</p>
+            <p>Click the download button above to grab <code>Adventure_Journal-v1.0.0.zip</code>.</p>
           </div>
         </li>
         <li>

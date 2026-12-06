@@ -13,12 +13,14 @@ local type = type
 local ipairs = ipairs
 local tostring = tostring
 local wipe = wipe
+local tremove = table.remove
 local CreateFrame = CreateFrame
 local C_Timer = C_Timer
 local C_Item = C_Item
 local C_QuestLog = C_QuestLog
 local C_Spell = C_Spell
 local C_Map = C_Map
+local C_CreatureInfo = C_CreatureInfo
 local C_TooltipInfo = C_TooltipInfo
 local GetRealZoneText = GetRealZoneText
 local issecretvalue = issecretvalue
@@ -79,25 +81,25 @@ local function requestLoad(kind, id, request)
     end
 end
 
--- Name resolvers per kind. Each returns the name now, or nil (and may start a load).
+-- Name resolvers per kind. Each returns the name now, or nil (and may start a load, unless `noLoad`).
 local RESOLVERS = {
-    item = function(id)
+    item = function(id, noLoad)
         local name = C_Item.GetItemNameByID(id)
-        if not name and C_Item.GetItemInfoInstant(id) then
+        if not name and not noLoad and C_Item.GetItemInfoInstant(id) then
             requestLoad("item", id, C_Item.RequestLoadItemDataByID)
         end
         return name
     end,
-    quest = function(id)
+    quest = function(id, noLoad)
         local title = C_QuestLog.GetTitleForQuestID(id)
-        if not title then
+        if not title and not noLoad then
             requestLoad("quest", id, C_QuestLog.RequestLoadQuestByID)
         end
         return title
     end,
-    spell = function(id)
+    spell = function(id, noLoad)
         local info = C_Spell.GetSpellInfo(id)
-        if not info then
+        if not info and not noLoad then
             requestLoad("spell", id, C_Spell.RequestLoadSpellData)
         end
         return info and info.name
@@ -108,6 +110,10 @@ local RESOLVERS = {
     uiMap = function(id)
         local info = C_Map.GetMapInfo(id)
         return info and info.name
+    end,
+    race = function(id)
+        local info = C_CreatureInfo.GetRaceInfo(id)
+        return info and info.raceName
     end,
     -- Outdoor zones and subzones by area ID
     area = function(id)
@@ -129,14 +135,16 @@ local EXISTS = {
 }
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local Live = {}
 
---- The client's name for a record, or nil. May start an async load; listeners hear when it lands.
---- @param kind string item | quest | spell | instance | uiMap | area | npc
+--- The client's name for a record, or nil. May start an async load (listeners hear when it lands), unless
+--- `noLoad`: then only what the client already has.
+--- @param kind string item | quest | spell | instance | uiMap | area | npc | race
 --- @param id number
-function Live:GetName(kind, id)
+--- @param noLoad boolean|nil
+function Live:GetName(kind, id, noLoad)
     if type(id) ~= "number" then
         return nil
     end
@@ -145,7 +153,7 @@ function Live:GetName(kind, id)
         return known
     end
     local resolve = RESOLVERS[kind]
-    return resolve and remember(kind, id, resolve(id))
+    return resolve and remember(kind, id, resolve(id, noLoad))
 end
 
 --- Whether the client has this record: true, false, or nil when the client can't tell.
@@ -162,6 +170,15 @@ function Live:AddListener(callback)
     listeners[#listeners + 1] = callback
 end
 
+--- Unregisters a callback added with AddListener.
+function Live:RemoveListener(callback)
+    for i = #listeners, 1, -1 do
+        if listeners[i] == callback then
+            tremove(listeners, i)
+        end
+    end
+end
+
 --- Drops the session cache and listeners (used when the DataStore unloads).
 function Live:Reset()
     wipe(cache)
@@ -171,8 +188,9 @@ function Live:Reset()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Event Wiring & Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
+-- Event Wiring & Namespace Attachment
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
 eventFrame:RegisterEvent("QUEST_DATA_LOAD_RESULT")

@@ -1,57 +1,58 @@
 -- ============================================================================
 -- Utility_MapIcons - UI/AreaLabelProvider.lua
--- World Map area label integration with stacked website-style headings:
--- Line 1: Blizzard Zone Name (H1)
--- Line 2: Zone Level Range (H2/H3 sub-header, custom difficulty colored)
--- Line 3: Fishing Skill Requirement (Muted, no colon, "Fishing 130 - 205")
---
--- Secure Execution & Non-Tainting Architecture:
--- Uses Blizzard's native MapAreaLabelDataProvider and post-hooks EvaluateLabels
--- via hooksecurefunc. Never replaces or modifies Blizzard script handlers.
+-- Two lines under the World Map's zone name, for the zone under the cursor
+-- (found by its map ID): its level range, colored by difficulty, and its
+-- fishing skill. Their words come from the base template. Post-hooks the
+-- game's area label (hooksecurefunc); its own scripts are left as they are.
 -- ============================================================================
-local addonName, ns = ...
+local addonName, parent = ...
+local ns = parent.MapIcons or {} ; parent.MapIcons = ns
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local _G = _G
-local C_Map = _G.C_Map
-local string = string
 local math = math
 local pairs = pairs
-local hooksecurefunc = _G.hooksecurefunc
-local MAP_AREA_LABEL_TYPE = _G.MAP_AREA_LABEL_TYPE or { AREA_NAME = 1 }
+local select = select
+local tostring = tostring
+local hooksecurefunc = hooksecurefunc
+local MODULE_ID = ns.Constants.MODULE_ID
+local MAP_AREA_LABEL_TYPE = MAP_AREA_LABEL_TYPE
 
+-- ----------------------------------------------------------------------------
+-- 2. Private File Helpers & Constants
+-- ----------------------------------------------------------------------------
+--- Empties and hides each label given (the zone's level line, its fishing line).
+local function hideLabels(...)
+    for i = 1, select("#", ...) do
+        local text = select(i, ...)
+        text:SetText("")
+        text:Hide()
+    end
+end
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
 local AreaLabelProvider = {
     isInitialized = false,
     levelText = nil,
     fishingText = nil,
     targetLabelFrame = nil,
-    zoneLevelsByName = nil,
 }
 
--- ----------------------------------------------------------------------------
--- 2. Label Frame Setup & Stacked FontStrings
--- ----------------------------------------------------------------------------
-local function EnsureCustomFontStrings(labelFrame)
+-- The level and fishing lines, made once on the game's label frame: its zone name's font and shadow
+local function ensureCustomFontStrings(labelFrame)
     if AreaLabelProvider.levelText and AreaLabelProvider.fishingText then
         return AreaLabelProvider.levelText, AreaLabelProvider.fishingText
     end
 
-    local titleFont, titleSize, titleFlags = "Fonts\\FRIZQT__.TTF", 20, "OUTLINE"
-    if labelFrame.Name and labelFrame.Name.GetFont then
-        local f, s, fl = labelFrame.Name:GetFont()
-        if f then
-            titleFont = f
-            titleSize = s or 20
-            titleFlags = (fl and fl ~= "") and fl or "OUTLINE"
-        end
-    end
-
+    local titleFont, titleSize, titleFlags = labelFrame.Name:GetFont()
     local levelSize = math.max(16, math.floor(titleSize * 0.81))
     local fishSize = math.max(13, math.floor(titleSize * 0.55))
 
-    -- Sub-header (H2/H3): same font family and style (outline) as zone title
+    -- The level line: the zone name's font and outline
     local levelText = labelFrame:CreateFontString(nil, "OVERLAY")
     levelText:SetFont(titleFont, levelSize, titleFlags)
     levelText:SetJustifyH("CENTER")
@@ -59,143 +60,87 @@ local function EnsureCustomFontStrings(labelFrame)
     levelText:Hide()
     AreaLabelProvider.levelText = levelText
 
-    -- Fishing level: same font family and style (outline) as zone title, in smaller scale
+    -- The fishing line: the same, smaller
     local fishText = labelFrame:CreateFontString(nil, "OVERLAY")
     fishText:SetFont(titleFont, fishSize, titleFlags)
     fishText:SetJustifyH("CENTER")
-    fishText:SetTextColor(0.82, 0.78, 0.70)
+    parent.UI.Styles:TextColor(fishText, "MAP_FISHING")
     fishText:Hide()
     AreaLabelProvider.fishingText = fishText
 
-    -- Inherit title shadow properties for pixel-perfect match
-    if labelFrame.Name and labelFrame.Name.GetShadowOffset then
-        local sx, sy = labelFrame.Name:GetShadowOffset()
-        if sx and sy then
-            levelText:SetShadowOffset(sx, sy)
-            fishText:SetShadowOffset(sx, sy)
-        end
-        if labelFrame.Name.GetShadowColor then
-            local sr, sg, sb, sa = labelFrame.Name:GetShadowColor()
-            if sr then
-                levelText:SetShadowColor(sr, sg, sb, sa)
-                fishText:SetShadowColor(sr, sg, sb, sa)
-            end
-        end
-    end
+    -- The zone name's shadow
+    local sx, sy = labelFrame.Name:GetShadowOffset()
+    levelText:SetShadowOffset(sx, sy)
+    fishText:SetShadowOffset(sx, sy)
+    local sr, sg, sb, sa = labelFrame.Name:GetShadowColor()
+    levelText:SetShadowColor(sr, sg, sb, sa)
+    fishText:SetShadowColor(sr, sg, sb, sa)
 
     AreaLabelProvider.targetLabelFrame = labelFrame
     return levelText, fishText
 end
 
--- ----------------------------------------------------------------------------
--- 3. Zone Data Resolution (MapID & Name Matching)
--- ----------------------------------------------------------------------------
-local function BuildZoneNameLookup()
-    if AreaLabelProvider.zoneLevelsByName then
-        return AreaLabelProvider.zoneLevelsByName
+-- The zone under the cursor (a child map of the open map, by its map ID): its MapAccess data, or nil
+local function getZoneData(map)
+    local currentMapID = map:GetMapID()
+    if not currentMapID then
+        return nil
     end
-
-    local lookup = {}
-    for mapID, data in pairs(ns.MapAccess:GetZones()) do
-        if C_Map and C_Map.GetMapInfo then
-            local info = C_Map.GetMapInfo(mapID)
-            if info and info.name and info.name ~= "" then
-                lookup[info.name] = data
-            end
-        end
+    local nx, ny = map:GetNormalizedCursorPosition()
+    if nx < 0 or nx > 1 or ny < 0 or ny > 1 then
+        return nil
     end
-
-    AreaLabelProvider.zoneLevelsByName = lookup
-    return lookup
+    local posInfo = parent.GameApi:GetMapInfoAtPosition(currentMapID, nx, ny)
+    if posInfo and posInfo.mapID ~= currentMapID then
+        return parent.Data.MapAccess:GetZone(posInfo.mapID)
+    end
+    return nil
 end
 
-local function GetZoneData(map, zoneName)
-    local zData = nil
-
-    -- 1. Try resolving hovered child mapID from canvas cursor coordinates
-    if map and map.GetMapID and map.GetNormalizedCursorPosition then
-        local currentMapID = map:GetMapID()
-        if currentMapID then
-            local nx, ny = map:GetNormalizedCursorPosition()
-            if nx and ny and nx >= 0 and nx <= 1 and ny >= 0 and ny <= 1 then
-                local posInfo = C_Map and C_Map.GetMapInfoAtPosition and C_Map.GetMapInfoAtPosition(currentMapID, nx, ny)
-                if posInfo and posInfo.mapID and posInfo.mapID ~= currentMapID then
-                    zData = ns.MapAccess:GetZone(posInfo.mapID)
-                end
-            end
-        end
-    end
-
-    -- 2. Fallback to localized name-based lookup
-    if not zData and zoneName and zoneName ~= "" then
-        local nameLookup = BuildZoneNameLookup()
-        zData = nameLookup[zoneName]
-    end
-
-    return zData
-end
-
--- ----------------------------------------------------------------------------
--- 4. Secure Post-Hook Label Evaluation
--- ----------------------------------------------------------------------------
-local function OnEvaluateLabels(provider, labelFrame)
+-- After the game places the zone name: shows or hides the level and fishing lines below it
+local function onEvaluateLabels(provider, labelFrame)
     local levelText = AreaLabelProvider.levelText
     local fishText = AreaLabelProvider.fishingText
 
     if not levelText or not fishText then
-        levelText, fishText = EnsureCustomFontStrings(labelFrame)
+        levelText, fishText = ensureCustomFontStrings(labelFrame)
     end
 
     -- If labelFrame or labelFrame.Name is not shown, hide custom labels
     if not labelFrame:IsShown() or not labelFrame.Name or not labelFrame.Name:IsShown() then
-        levelText:SetText("")
-        levelText:Hide()
-        fishText:SetText("")
-        fishText:Hide()
+        hideLabels(levelText, fishText)
         return
     end
 
     local zoneName = labelFrame.Name:GetText()
     if not zoneName or zoneName == "" then
-        levelText:SetText("")
-        levelText:Hide()
-        fishText:SetText("")
-        fishText:Hide()
+        hideLabels(levelText, fishText)
         return
     end
 
-    local showLevels = true
-    local showFishing = true
-    if ns.Settings and ns.Settings.GetMapIconsSetting then
-        showLevels = ns.Settings:GetMapIconsSetting("showZoneLevels", true) ~= false
-        showFishing = ns.Settings:GetMapIconsSetting("showFishingLevels", true) ~= false
-    end
+    local showLevels = parent.Settings:Get(MODULE_ID, "showZoneLevels") == true
+    local showFishing = parent.Settings:Get(MODULE_ID, "showFishingLevels") == true
 
-    local map = (provider and provider.GetMap and provider:GetMap()) or _G.WorldMapFrame
-    local zData = GetZoneData(map, zoneName)
+    local zData = getZoneData(provider:GetMap())
 
     if zData then
         local hasLevels = zData.minLevel and zData.maxLevel and zData.minLevel > 0 and zData.maxLevel > 0
         if showLevels and hasLevels then
-            local r, g, b = ns.LevelColors:ForRange(zData.minLevel, zData.maxLevel)
-            local hex = ns.LevelColors:ToHex(r, g, b)
-            local levelStr
-            if zData.minLevel == zData.maxLevel then
-                levelStr = string.format("%d", zData.maxLevel)
-            else
-                levelStr = string.format("%d - %d", zData.minLevel, zData.maxLevel)
+            local levelStr = tostring(zData.maxLevel)
+            if zData.minLevel ~= zData.maxLevel then
+                levelStr = parent.Templates:BaseText("levelRange", zData.minLevel, zData.maxLevel)
             end
-            levelText:SetText(string.format("|cff%s%s|r", hex, levelStr))
+            levelText:SetTextColor(parent.LevelColors:ForRange(zData.minLevel, zData.maxLevel))
+            levelText:SetText(levelStr)
             levelText:ClearAllPoints()
             levelText:SetPoint("TOP", labelFrame.Name, "BOTTOM", 0, -2)
             levelText:Show()
         else
-            levelText:SetText("")
-            levelText:Hide()
+            hideLabels(levelText)
         end
 
         if showFishing and zData.fishing and zData.fishing ~= "" then
-            fishText:SetText(string.format("Fishing %s", zData.fishing))
+            fishText:SetText(parent.Templates:BaseText("zoneFishing", zData.fishing))
             fishText:ClearAllPoints()
             if levelText:IsShown() then
                 fishText:SetPoint("TOP", levelText, "BOTTOM", 0, -3)
@@ -204,43 +149,30 @@ local function OnEvaluateLabels(provider, labelFrame)
             end
             fishText:Show()
         else
-            fishText:SetText("")
-            fishText:Hide()
+            hideLabels(fishText)
         end
     else
-        levelText:SetText("")
-        levelText:Hide()
-        fishText:SetText("")
-        fishText:Hide()
+        hideLabels(levelText, fishText)
     end
 end
 
--- ----------------------------------------------------------------------------
--- 5. Hook Provider Registration (Secure & Non-Tainting)
--- ----------------------------------------------------------------------------
+--- Hooks the World Map's area label provider (once).
 function AreaLabelProvider:Init()
     if self.isInitialized then return end
-    if not _G.WorldMapFrame or not _G.WorldMapFrame.dataProviders then return end
 
+    -- The area label provider is the one with a label frame
     for provider in pairs(_G.WorldMapFrame.dataProviders) do
-        if provider and provider.Label and provider.Label.EvaluateLabels then
-            EnsureCustomFontStrings(provider.Label)
+        if provider.Label and provider.Label.EvaluateLabels then
+            ensureCustomFontStrings(provider.Label)
 
-            -- Securely post-hook EvaluateLabels without modifying provider scripts
-            if hooksecurefunc then
-                hooksecurefunc(provider.Label, "EvaluateLabels", function(labelFrame)
-                    OnEvaluateLabels(provider, labelFrame)
-                end)
-
-                if provider.Label.ClearLabel then
-                    hooksecurefunc(provider.Label, "ClearLabel", function(labelFrame, labelType)
-                        if labelType == MAP_AREA_LABEL_TYPE.AREA_NAME then
-                            if AreaLabelProvider.levelText then AreaLabelProvider.levelText:Hide() end
-                            if AreaLabelProvider.fishingText then AreaLabelProvider.fishingText:Hide() end
-                        end
-                    end)
+            hooksecurefunc(provider.Label, "EvaluateLabels", function(labelFrame)
+                onEvaluateLabels(provider, labelFrame)
+            end)
+            hooksecurefunc(provider.Label, "ClearLabel", function(labelFrame, labelType)
+                if labelType == MAP_AREA_LABEL_TYPE.AREA_NAME then
+                    hideLabels(AreaLabelProvider.levelText, AreaLabelProvider.fishingText)
                 end
-            end
+            end)
 
             self.isInitialized = true
             break
@@ -248,4 +180,7 @@ function AreaLabelProvider:Init()
     end
 end
 
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
 ns.AreaLabelProvider = AreaLabelProvider

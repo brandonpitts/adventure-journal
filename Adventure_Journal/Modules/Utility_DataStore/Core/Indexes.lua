@@ -49,7 +49,7 @@ local function buildLinkIndex(store, field)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local Indexes = {}
 
@@ -92,6 +92,6 @@ function Indexes:Reset()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 DataStore.Indexes = Indexes

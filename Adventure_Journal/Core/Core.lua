@@ -5,7 +5,7 @@
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local print = print
 local tostring = tostring
@@ -18,7 +18,7 @@ _G.BINDING_HEADER_JOURNALBASE = Constants.TITLE
 _G.BINDING_NAME_JOURNALBASE_TOGGLE = "Toggle Adventure Journal"
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 
 --- Normalizes a slash command argument string.
@@ -28,24 +28,20 @@ local function normalizeCommand(msg)
     if not msg then
         return ""
     end
-    if strtrim then
-        return strtrim(msg):lower()
-    end
-    return msg:match("^%s*(.-)%s*$"):lower()
+    return strtrim(msg):lower()
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local JournalBase = {
     VERSION = Constants.VERSION,
-    HolidayManager = ns.HolidayManager,
 }
 
---- Standardized chat message helper prefixed with `[Journal]`.
+--- Prints `message` to chat after "[Adventure Journal]" in the CHAT_PREFIX color.
 --- @param message string
 function JournalBase:Print(message)
-    print(Constants.CHAT_PREFIX .. tostring(message or ""))
+    print(ns.UI.Styles:Colorize("[" .. Constants.TITLE .. "]", "CHAT_PREFIX") .. " " .. tostring(message or ""))
 end
 
 --- Toggles the main Journal window open or closed.
@@ -66,20 +62,6 @@ end
 --- Opens the native WoW Options -> AddOns -> Journal settings category.
 function JournalBase:OpenSettings()
     ns.UI.SettingsPanel:Open()
-end
-
---- Returns whether the Adventure Journal window is locked against dragging.
---- @return boolean
-function JournalBase:IsWindowLocked()
-    return ns.Settings and ns.Settings.IsWindowLocked and ns.Settings:IsWindowLocked() or false
-end
-
---- Sets whether the Adventure Journal window is locked against dragging.
---- @param isLocked boolean
-function JournalBase:SetWindowLocked(isLocked)
-    if ns.Settings and ns.Settings.SetWindowLocked then
-        ns.Settings:SetWindowLocked(isLocked)
-    end
 end
 
 --- Public contract for Journal modules to register a tab.
@@ -113,7 +95,7 @@ end
 --- @param crumbList table Array of `{ id, label, onClick }`
 function JournalBase:SetBreadcrumbs(crumbList)
     local headerBar = ns.UI.MainFrame and ns.UI.MainFrame:GetHeaderBar()
-    if headerBar and headerBar.SetBreadcrumbs then
+    if headerBar then
         headerBar:SetBreadcrumbs(crumbList)
     end
 end
@@ -124,7 +106,7 @@ end
 --- @param id string|nil
 function JournalBase:PushBreadcrumb(label, onClick, id)
     local headerBar = ns.UI.MainFrame and ns.UI.MainFrame:GetHeaderBar()
-    if headerBar and headerBar.PushStep then
+    if headerBar then
         headerBar:PushStep(label, onClick, id)
     end
 end
@@ -133,18 +115,17 @@ end
 --- @param targetIndex number
 function JournalBase:PopBreadcrumb(targetIndex)
     local headerBar = ns.UI.MainFrame and ns.UI.MainFrame:GetHeaderBar()
-    if headerBar and headerBar.PopToIndex then
+    if headerBar then
         headerBar:PopToIndex(targetIndex)
     end
 end
 
 --- Resets the breadcrumb trail back to the root level.
---- @param rootLabel string|nil
 --- @param onRootClick function|nil
-function JournalBase:ResetBreadcrumbs(rootLabel, onRootClick)
+function JournalBase:ResetBreadcrumbs(onRootClick)
     local headerBar = ns.UI.MainFrame and ns.UI.MainFrame:GetHeaderBar()
-    if headerBar and headerBar.ResetBreadcrumbs then
-        headerBar:ResetBreadcrumbs(rootLabel, onRootClick)
+    if headerBar then
+        headerBar:ResetBreadcrumbs(onRootClick)
     end
 end
 
@@ -152,92 +133,59 @@ end
 -- Module Settings Subsystem (Public API)
 -- ----------------------------------------------------------------------------
 
---- Retrieves a module-specific setting.
---- @param moduleKey string
---- @param settingKey string
---- @param defaultVal any
---- @return any
-function JournalBase:GetModuleSetting(moduleKey, settingKey, defaultVal)
-    return ns.Settings:GetModuleSetting(moduleKey, settingKey, defaultVal)
-end
-
---- Persists a module-specific setting.
---- @param moduleKey string
---- @param settingKey string
---- @param val any
-function JournalBase:SetModuleSetting(moduleKey, settingKey, val)
-    ns.Settings:SetModuleSetting(moduleKey, settingKey, val)
-end
-
---- Convenience getter for Dungeons module settings.
+--- A saved setting by namespace and key, else its default (Settings:Get).
+--- @param namespace string
 --- @param key string
---- @param defaultVal any
 --- @return any
-function JournalBase:GetDungeonSetting(key, defaultVal)
-    return ns.Settings:GetDungeonSetting(key, defaultVal)
+function JournalBase:GetSetting(namespace, key)
+    return ns.Settings:Get(namespace, key)
 end
 
---- Convenience setter for Dungeons module settings.
+--- Saves a setting (Settings:Set).
+--- @param namespace string
 --- @param key string
---- @param val any
-function JournalBase:SetDungeonSetting(key, val)
-    ns.Settings:SetDungeonSetting(key, val)
+--- @param value any
+function JournalBase:SetSetting(namespace, key, value)
+    ns.Settings:Set(namespace, key, value)
 end
-
--- ----------------------------------------------------------------------------
--- Side Tab Subsystem (Public API)
--- ----------------------------------------------------------------------------
 
 -- ----------------------------------------------------------------------------
 -- Blizzard Addon Compartment Support
 -- ----------------------------------------------------------------------------
-function _G.AdventureJournal_OnAddonCompartmentClick(addonName, mouseButton)
-    if mouseButton == "RightButton" then
+-- The compartment calls func(data, menuInputData, menu); the clicked mouse button is menuInputData.buttonName
+local function onCompartmentClick(_, menuInputData)
+    if menuInputData and menuInputData.buttonName == "RightButton" then
         JournalBase:OpenSettings()
     else
         JournalBase:Toggle()
     end
 end
 
-function _G.AdventureJournal_OnAddonCompartmentEnter(addonName, button)
-    if not GameTooltip then return end
+local function onCompartmentEnter(button)
     GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
-    GameTooltip:AddLine(Constants.TITLE, 1.0, 0.82, 0.0)
-    GameTooltip:AddLine("Left-click to toggle Adventure Journal.", 1, 1, 1, true)
-    GameTooltip:AddLine("Right-click to open Settings.", 0.7, 0.7, 0.7, true)
+    ns.UI.Styles:TooltipLine(GameTooltip, Constants.TITLE, "GOLD")
+    ns.UI.Styles:TooltipLine(GameTooltip, ns.Templates:BaseText("compartmentToggle"), "TOOLTIP_HINT", true)
+    ns.UI.Styles:TooltipLine(GameTooltip, ns.Templates:BaseText("compartmentSettings"), "TOOLTIP_HINT", true)
     GameTooltip:Show()
 end
 
-function _G.AdventureJournal_OnAddonCompartmentLeave()
-    if GameTooltip then
-        GameTooltip:Hide()
-    end
+local function onCompartmentLeave()
+    GameTooltip:Hide()
 end
 
+--- Adds the Journal to the game's addon compartment when the setting is on.
 local function RegisterAddonCompartment()
-    if _G.AddonCompartmentFrame and _G.AddonCompartmentFrame.RegisterAddOn then
-        if ns.Settings and not ns.Settings:IsAddonCompartmentShown() then
-            return
-        end
-        _G.AddonCompartmentFrame:RegisterAddOn({
-            text = Constants.TITLE,
-            icon = Constants.ASSETS.FALLBACK_ICON,
-            notCheckable = true,
-            func = function(button, menuInputData, menu)
-                if button == "RightButton" then
-                    JournalBase:OpenSettings()
-                else
-                    JournalBase:Toggle()
-                end
-            end,
-            funcOnEnter = function(button)
-                _G.AdventureJournal_OnAddonCompartmentEnter(addonName, button)
-            end,
-            funcOnLeave = function()
-                _G.AdventureJournal_OnAddonCompartmentLeave()
-            end,
-        })
+    if ns.Settings:Get("general", "showInAddonCompartment") ~= true then
+        return
     end
+    _G.AddonCompartmentFrame:RegisterAddOn({
+        text = Constants.TITLE,
+        icon = ns.UI.Styles.ASSETS.JOURNAL_ICON,
+        notCheckable = true,
+        func = onCompartmentClick,
+        funcOnEnter = onCompartmentEnter,
+        funcOnLeave = onCompartmentLeave,
+    })
 end
 
 -- Centralized Table-Driven Event Dispatcher
@@ -287,7 +235,7 @@ _G.SlashCmdList.JOURNALBASE = function(msg)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.Core = JournalBase
 _G.JournalBase = JournalBase

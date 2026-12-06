@@ -32,7 +32,8 @@ local Constants = DataStore.Constants
 local SHARED_FIELDS = {
     label      = { type = "string",  required = true,  comment = "Readable name; shown when the client can't answer." },
     verified   = { type = "boolean", required = true,  comment = "Checked against the game." },
-    source     = { type = "string",  required = true,  comment = "client, game, manual, legacy, or reference (an addon intake, unconfirmed)." },
+    source     = { type = "string",  required = true,
+        comment = "client, game, manual, legacy, or reference (an addon intake, unconfirmed)." },
     tags       = { type = "table",   list = true,      comment = "Tag keys from the tag registry." },
     faction    = { type = "string",                    comment = "Alliance or Horde; absent means both." },
     reputation = { type = "table",                     comment = "A reputation faction: { id, label }." },
@@ -58,7 +59,7 @@ local function checkValue(problems, field, spec, value)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local Schema = {}
 
@@ -118,6 +119,6 @@ function Schema:Check(fields, record)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 DataStore.Schema = Schema

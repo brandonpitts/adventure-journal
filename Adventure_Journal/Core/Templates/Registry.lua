@@ -1,10 +1,10 @@
 -- ============================================================================
 -- Adventure Journal - Core/Templates/Registry.lua
 -- Template definitions: a page's text, sections, tabs and slots, kept apart
--- from the blocks that draw them. A
--- template can extend another and replace only what differs. Text is looked
--- up by key; "{noun}" and "{noun_lower}" in it become the template's noun
--- ("Dungeon", "Raid").
+-- from the blocks that draw them. A template can extend another and replace
+-- only what differs; an inherited text key it redefines is named in its
+-- `overridesText`. Text is looked up by key, written out in full, with the
+-- caller's values filled in by position (`%s`, `%d`).
 -- ============================================================================
 local addonName, ns = ...
 
@@ -12,17 +12,20 @@ local addonName, ns = ...
 -- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local pairs = pairs
+local ipairs = ipairs
 local type = type
 local select = select
 local tostring = tostring
 local format = string.format
-local gsub = string.gsub
-local lower = string.lower
+local strfind = string.find
+local sort = table.sort
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 local defs = {}
+-- Template name -> the checks added for it (AddCheck)
+local checks = {}
 
 --- A copy of `base` with `over` laid on top: tables with keys merge, lists (and everything else) replace.
 local function merge(base, over)
@@ -41,8 +44,20 @@ local function merge(base, over)
     return out
 end
 
+--- The keys of `over` that `base` also has, sorted.
+local function sharedKeys(base, over)
+    local keys = {}
+    for k in pairs(over) do
+        if base[k] ~= nil then
+            keys[#keys + 1] = k
+        end
+    end
+    sort(keys)
+    return keys
+end
+
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local Templates = {}
 
@@ -53,10 +68,15 @@ function Templates:Register(name, def)
     return def
 end
 
---- Registers `name` as `baseName` with `def` laid on top (see `merge`).
+--- Registers `name` as `baseName` with `def` laid on top (see `merge`). Keeps the inherited text keys `def`
+--- redefines (`redefinedText`) and its own `overridesText`, for `Check`; `extendedOnly` isn't inherited.
 function Templates:Extend(baseName, name, def)
-    local merged = merge(defs[baseName], def)
+    local base = defs[baseName]
+    local merged = merge(base, def)
     merged.base = baseName
+    merged.redefinedText = sharedKeys(base.text or {}, def.text or {})
+    merged.overridesText = def.overridesText
+    merged.extendedOnly = def.extendedOnly
     return self:Register(name, merged)
 end
 
@@ -70,63 +90,86 @@ function Templates:All()
     return defs
 end
 
---- The template's text for `key`, with its noun filled in and `...` formatted into it. A missing key shows as
---- "[key]" so the gap is visible (the offline test fails on it).
+--- The template's text for `key`, with `...` formatted into it. A missing key shows as "[key]" so the gap is
+--- visible (the offline test fails on it).
 function Templates:Text(template, key, ...)
-    return self:TextWithNoun(template, template.noun, key, ...)
-end
-
---- As Text, with `noun` filled in instead of the template's own: a template shown inside another (the quest
---- group inside a dungeon book) speaks of its host ("inside the dungeon").
-function Templates:TextWithNoun(template, noun, key, ...)
     local text = template.text[key]
     if not text then
         return "[" .. key .. "]"
     end
-    noun = noun or ""
-    text = gsub(gsub(text, "{noun_lower}", lower(noun)), "{noun}", noun)
     if select("#", ...) > 0 then
         return format(text, ...)
     end
     return text
 end
 
---- Problems with template `name`: slots without a placeholder, sections without a kind, tabs without text.
---- Returns a list of strings (empty when it's sound).
+--- The base template's text for `key` (the window's own words, shared by every tab), formatted as Text.
+function Templates:BaseText(key, ...)
+    return self:Text(defs.base, key, ...)
+end
+
+--- Adds a check for template `name` and every template that extends it: `check(template, problem)` calls
+--- `problem(text)` for each thing wrong with the template's own parts (`Check` adds the template's name).
+function Templates:AddCheck(name, check)
+    checks[name] = checks[name] or {}
+    checks[name][#checks[name] + 1] = check
+end
+
+--- Problems with template `name`: inherited text keys redefined without being named in `overridesText` and names
+--- there it doesn't redefine, text with a `{` fill-in (text is written out in full), slots without a placeholder,
+--- tabs without text (unless `extendedOnly`: its extensions hold its tabs' words), a quest template that doesn't
+--- exist, then what the checks added for it and the templates it extends find. Returns a list of strings (empty
+--- when it's sound).
 function Templates:Check(name)
     local template, problems = defs[name], {}
+    local function problem(text)
+        problems[#problems + 1] = name .. ": " .. text
+    end
+    local meant, redefined = {}, {}
+    for _, key in pairs(template.overridesText or {}) do
+        meant[key] = true
+    end
+    for _, key in pairs(template.redefinedText or {}) do
+        redefined[key] = true
+        if not meant[key] then
+            problem("text key " .. key .. " redefines " .. tostring(template.base)
+                .. "'s (name it in overridesText if meant)")
+        end
+    end
+    for key in pairs(meant) do
+        if not redefined[key] then
+            problem("overridesText names " .. key .. ", an inherited key it doesn't redefine")
+        end
+    end
+    for key, text in pairs(template.text or {}) do
+        if type(text) == "string" and strfind(text, "{", 1, true) then
+            problem("text key " .. key .. " has a { fill-in (write the words out in full)")
+        end
+    end
     for slot, def in pairs(template.slots or {}) do
         if def.placeholder == nil then
-            problems[#problems + 1] = name .. ": slot " .. slot .. " has no placeholder"
+            problem("slot " .. slot .. " has no placeholder")
         end
     end
-    for i, section in pairs(template.encounterSections or {}) do
-        if not section.kind then
-            problems[#problems + 1] = name .. ": encounter section " .. i .. " has no kind"
-        end
-    end
-    for i, section in pairs(template.listSections or {}) do
-        if not section.kind then
-            problems[#problems + 1] = name .. ": list section " .. i .. " has no kind"
-        end
-    end
-    for _, section in pairs(template.detailSections or {}) do
-        if not (template.slots and template.slots["quest." .. section]) then
-            problems[#problems + 1] = name .. ": detail section " .. tostring(section) .. " has no slot"
+    for _, tab in pairs(not template.extendedOnly and template.tabs or {}) do
+        if not (template.text and template.text[tab.title]) then
+            problem("tab " .. tostring(tab.key) .. " has no title text")
         end
     end
     if template.quests and not defs[template.quests] then
-        problems[#problems + 1] = name .. ": quest template " .. tostring(template.quests) .. " doesn't exist"
+        problem("quest template " .. tostring(template.quests) .. " doesn't exist")
     end
-    for _, tab in pairs(template.tabs or {}) do
-        if not (template.text and template.text[tab.title]) then
-            problems[#problems + 1] = name .. ": tab " .. tostring(tab.key) .. " has no title text"
+    local own = template
+    while own do
+        for _, check in ipairs(checks[own.name] or {}) do
+            check(template, problem)
         end
+        own = own.base and defs[own.base]
     end
     return problems
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.Templates = Templates

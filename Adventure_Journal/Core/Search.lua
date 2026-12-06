@@ -1,8 +1,8 @@
 -- ============================================================================
 -- Adventure Journal - Core/Search.lua
 -- The header search box's item search. Parses what the player typed into tags,
--- required-level limits and plain words, and checks items against it using the
--- DataStore (ItemStore names, TagRegistry tags). Off when the DataStore is off.
+-- required-level limits and plain words, and checks items against it through
+-- the item feed (names, tags, labels). Off when the DataStore is off.
 --   "1h sword", "cloth, intellect", "lvl 30-40", ">=50", "40+", "vancleef"
 -- With Advanced Search off, only item names are matched.
 -- ============================================================================
@@ -30,9 +30,9 @@ local function trim(text)
     return strmatch(text, "^%s*(.-)%s*$") or ""
 end
 
-local function registry()
-    local DataStore = ns.DataStore
-    return DataStore and DataStore:IsEnabled() and DataStore.TagRegistry
+-- The tag key a search word names, or nil
+local function normalizeTag(text)
+    return ns.Data.ItemAccess:NormalizeTag(text)
 end
 
 -- A level limit in one word or clause: "30-40", ">=50", ">50", "<=35", "<35", "40+". Sets parsed limits.
@@ -61,7 +61,7 @@ local function readLevelLimit(parsed, text)
 end
 
 -- One clause: a level limit, a whole tag, a run of tags and limits, or plain text.
-local function readClause(parsed, clause, tagRegistry, onlyClause)
+local function readClause(parsed, clause, normalize, onlyClause)
     local stripped = clause:gsub("^level%s+", ""):gsub("^lvl%s*", ""):gsub("^req%s+", ""):gsub("^min%s+", "")
     if readLevelLimit(parsed, stripped) then
         return
@@ -71,12 +71,13 @@ local function readClause(parsed, clause, tagRegistry, onlyClause)
         parsed.maxLevel = tonumber(maxValue)
         return
     end
-    local exact = strmatch(clause, "^lvl%s*(%d+)$") or strmatch(clause, "^level%s*(%d+)$") or strmatch(clause, "^req%s*(%d+)$")
+    local exact = strmatch(clause, "^lvl%s*(%d+)$") or strmatch(clause, "^level%s*(%d+)$")
+        or strmatch(clause, "^req%s*(%d+)$")
     if exact then
         parsed.minLevel, parsed.maxLevel = tonumber(exact), tonumber(exact)
         return
     end
-    local whole = tagRegistry and tagRegistry:Normalize(clause)
+    local whole = normalize and normalize(clause)
     if whole then
         -- A single word that is also a tag matches the tag or a name ("shadow")
         if onlyClause and not parsed.minLevel and not parsed.maxLevel then
@@ -89,11 +90,11 @@ local function readClause(parsed, clause, tagRegistry, onlyClause)
     for word in gmatch(clause, "%S+") do
         words[#words + 1] = word
     end
-    if #words > 1 and tagRegistry then
+    if #words > 1 and normalize then
         local found, i = {}, 1
         while i <= #words do
-            local pair = words[i + 1] and tagRegistry:Normalize(words[i] .. " " .. words[i + 1])
-            local single = tagRegistry:Normalize(words[i])
+            local pair = words[i + 1] and normalize(words[i] .. " " .. words[i + 1])
+            local single = normalize(words[i])
             if pair then
                 found[#found + 1] = pair
                 i = i + 2
@@ -118,7 +119,7 @@ local function readClause(parsed, clause, tagRegistry, onlyClause)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local Search = {}
 
@@ -139,9 +140,9 @@ function Search:Parse(rawQuery)
             clauses[#clauses + 1] = clause
         end
     end
-    local tagRegistry = registry()
+    local normalize = ns.Data.ItemAccess:IsSearchable() and normalizeTag or nil
     for _, clause in ipairs(clauses) do
-        readClause(parsed, clause, tagRegistry, #clauses == 1)
+        readClause(parsed, clause, normalize, #clauses == 1)
     end
     parsedCache[trimmed] = parsed
     return parsed
@@ -158,21 +159,21 @@ function Search:ItemMatches(itemID, parsed)
     if type(parsed) ~= "table" then
         parsed = self:Parse(parsed)
     end
-    local DataStore = ns.DataStore
-    if not (DataStore and DataStore:IsEnabled()) then
+    local items = ns.Data.ItemAccess
+    if not items:IsSearchable() then
         return false, nil
     end
-    local items = DataStore.ItemStore
-    local name = items:GetLabel(itemID)
+    -- Names the client hasn't loaded come from the store: a search never starts item loads
+    local name = items:GetSearchName(itemID)
     if parsed.isEmpty then
         return true, name
     end
     local lowerName = strlower(name or "")
-    if not (ns.Settings and ns.Settings:IsAdvancedSearchEnabled()) then
+    if ns.Settings:Get("general", "enableAdvancedSearch") ~= true then
         return strfind(lowerName, parsed.raw, 1, true) ~= nil, name
     end
 
-    local tags = DataStore.TagRegistry:GetRecordTags("ItemStore", itemID)
+    local tags = items:GetTags(itemID)
     if parsed.singleTagOrText and #parsed.tags == 1 and #parsed.textTerms == 0 then
         return (tags[parsed.singleTagOrText] or strfind(lowerName, parsed.raw, 1, true)) and true or false, name
     end
@@ -182,10 +183,11 @@ function Search:ItemMatches(itemID, parsed)
         end
     end
     if #parsed.textTerms > 0 then
-        local slot = strlower(items:GetSlotLabel(itemID) or "")
-        local kind = strlower(items:GetTypeLabel(itemID) or "")
+        local slotLabel, typeLabel = items:GetSearchLabels(itemID)
+        local slot, kind = strlower(slotLabel or ""), strlower(typeLabel or "")
         for _, term in ipairs(parsed.textTerms) do
-            if not (strfind(lowerName, term, 1, true) or strfind(slot, term, 1, true) or strfind(kind, term, 1, true)) then
+            if not (strfind(lowerName, term, 1, true) or strfind(slot, term, 1, true)
+                or strfind(kind, term, 1, true)) then
                 return false, name
             end
         end
@@ -207,6 +209,6 @@ function Search:ClearCache()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.Search = Search

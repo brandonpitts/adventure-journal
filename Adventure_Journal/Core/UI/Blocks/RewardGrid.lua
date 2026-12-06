@@ -1,10 +1,13 @@
 -- ============================================================================
 -- Adventure Journal - Core/UI/Blocks/RewardGrid.lua
 -- A quest's reward items in two columns under a caption the caller gives
--- (e.g. "Choose one of the following rewards:"). Each reward shows its icon
--- in a quality-colored frame, its name and its type; one the client hasn't
--- loaded yet shows the caller's loading text. Hover and modified clicks act
--- as on loot rows.
+-- (e.g. "You will receive:"), drawn as the game's quest window draws them
+-- (LargeItemButtonTemplate: the icon beside the quest item name plate). Each
+-- shows its full icon, its name in its quality color and, under the name,
+-- its type; one the client hasn't loaded yet shows the
+-- caller's loading text. Hover and modified clicks act as on loot rows.
+-- Reward spells (what a quest teaches) use the same button: the spell's icon
+-- and name, its tooltip on hover, Shift-click to link it.
 -- ============================================================================
 local addonName, ns = ...
 
@@ -23,22 +26,16 @@ local GameTooltip = GameTooltip
 local Styles = ns.UI.Styles
 local GameApi = ns.GameApi
 local COLUMN_GAP = 8
-local ROW_HEIGHT = 36
+local ROW_HEIGHT = 41 -- the template's height
 local ROW_GAP = 4
+local NAME_WIDTH = 100 -- inside the name plate
 
 local function showTooltip(row)
-    if row.itemID then
+    if row.spellID then
+        GameApi:ShowSpellTooltip(row, row.spellID)
+    elseif row.itemID then
         GameApi:ShowItemTooltip(row, row.itemID, row.itemLink)
     end
-end
-
-local function frameEdge(row, icon, a1, a2, x1, y1, x2, y2, horizontal)
-    local tex = row:CreateTexture(nil, "OVERLAY")
-    if horizontal then tex:SetHeight(1) else tex:SetWidth(1) end
-    tex:SetPoint(a1, icon, a1, x1, y1)
-    tex:SetPoint(a2, icon, a2, x2, y2)
-    tex:SetTexture(Styles.ASSETS.WHITE_8X8)
-    return tex
 end
 
 -- ----------------------------------------------------------------------------
@@ -49,46 +46,26 @@ local RewardGrid = {}
 --- One reward button on `parent`.
 --- @return Button
 function RewardGrid:CreateButton(parent)
-    local white = Styles.ASSETS.WHITE_8X8
-    local row = CreateFrame("Button", nil, parent)
-    row:SetHeight(ROW_HEIGHT)
-
-    local bg = row:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(row)
-    bg:SetTexture(white)
-    bg:SetVertexColor(0.08, 0.07, 0.06, 0.55)
+    local row = CreateFrame("Button", nil, parent, "LargeItemButtonTemplate")
+    row.Count:SetText("")
 
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints(row)
-    hl:SetTexture(white)
-    hl:SetVertexColor(1.0, 0.90, 0.65, 0.10)
+    hl:SetAllPoints(row.Icon)
+    hl:SetTexture(Styles.ASSETS.REWARD_HIGHLIGHT)
+    hl:SetBlendMode("ADD")
 
-    local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(28, 28)
-    icon:SetPoint("LEFT", row, "LEFT", 4, 0)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    row.icon = icon
-
-    row.edges = {
-        frameEdge(row, icon, "TOPLEFT", "TOPRIGHT", -1, 1, 1, 1, true),
-        frameEdge(row, icon, "BOTTOMLEFT", "BOTTOMRIGHT", -1, -1, 1, -1, true),
-        frameEdge(row, icon, "TOPLEFT", "BOTTOMLEFT", -1, 0, -1, 0, false),
-        frameEdge(row, icon, "TOPRIGHT", "BOTTOMRIGHT", 1, 0, 1, 0, false),
-    }
-
-    local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    nameText:SetPoint("TOPLEFT", icon, "TOPRIGHT", 6, -2)
-    nameText:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    nameText:SetHeight(14)
-    nameText:SetJustifyH("LEFT")
-    nameText:SetWordWrap(false)
-    nameText:SetMaxLines(1)
+    local nameText = row.Name
+    nameText:ClearAllPoints()
+    nameText:SetPoint("LEFT", row.NameFrame, "LEFT", 15, 6)
+    nameText:SetSize(NAME_WIDTH, 22)
+    nameText:SetFontObject("GameFontHighlightSmall")
+    nameText:SetJustifyV("MIDDLE")
+    nameText:SetMaxLines(2)
     row.nameText = nameText
 
     local subText = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    subText:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 6, 2)
-    subText:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-    subText:SetHeight(12)
+    subText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -1)
+    subText:SetWidth(NAME_WIDTH)
     subText:SetJustifyH("LEFT")
     subText:SetWordWrap(false)
     subText:SetMaxLines(1)
@@ -100,59 +77,69 @@ function RewardGrid:CreateButton(parent)
         GameTooltip:Hide()
     end)
     row:SetScript("OnClick", function(r)
-        GameApi:HandleItemClick(r.itemLink)
+        if r.spellID then
+            GameApi:HandleSpellClick(r.spellID)
+        else
+            GameApi:HandleItemClick(r.itemLink)
+        end
     end)
     return row
 end
 
-local function setEdges(row, r, g, b, a)
-    for _, edge in ipairs(row.edges) do
-        edge:SetVertexColor(r, g, b, a)
-    end
-end
-
---- Fills a reward button with `itemID`; `loadingText` shows while the client loads it.
-function RewardGrid:SetButton(row, itemID, loadingText)
-    local item = ns.Data.ItemAccess:GetItem(itemID)
-    row.itemID = itemID
-    row.itemLink = nil
-    row.icon:SetTexture(item.texture or Styles.ASSETS.MISSING_ICON)
-    if item.name then
-        row.itemLink = item.link
-        local r, g, b = GameApi:GetQualityColor(item.quality or 1)
-        row.nameText:SetText(item.name)
+--- Fills a reward button with an item reward (`{ itemID, name, link, texture, quality, typeLabel, isLoaded }`);
+--- `loadingText` shows while the client loads it.
+function RewardGrid:SetButton(row, reward, loadingText)
+    row.itemID, row.spellID = reward.itemID, nil
+    row.itemLink = reward.isLoaded and reward.link or nil
+    row.Icon:SetTexture(reward.texture or Styles.ASSETS.MISSING_ICON)
+    row.nameText:SetText(reward.name)
+    if reward.isLoaded then
+        local r, g, b = GameApi:GetQualityColor(reward.quality or 1)
         row.nameText:SetTextColor(r, g, b)
-        setEdges(row, r, g, b, 0.85)
-        row.subText:SetText(item.typeLabel or "")
+        row.subText:SetText(reward.typeLabel or "")
     else
-        row.nameText:SetText(ns.Data.ItemAccess:FallbackName(itemID))
-        row.nameText:SetTextColor(0.8, 0.8, 0.8)
-        setEdges(row, 0.4, 0.4, 0.4, 0.7)
+        Styles:TextColor(row.nameText, "REWARD_LOADING")
         row.subText:SetText(loadingText)
     end
 end
 
---- Lays out `itemIDs` as a two-column grid at x, y on `parent`, `width` wide, under `captionText`.
---- `writer` provides `Text(font, r, g, b, wrap, width)` and `Reward()` (pooled widgets). Returns the y below.
-function RewardGrid:Layout(writer, parent, itemIDs, x, y, width, captionText, loadingText)
-    if not itemIDs or #itemIDs == 0 then
+--- Fills a reward button with a spell reward (`{ spellID, name, icon, isLoaded }`: white name, no type line);
+--- `loadingText` shows until the client has its name.
+function RewardGrid:SetSpellButton(row, reward, loadingText)
+    row.itemID, row.itemLink, row.spellID = nil, nil, reward.spellID
+    row.Icon:SetTexture(reward.icon or Styles.ASSETS.MISSING_ICON)
+    row.nameText:SetText(reward.name)
+    Styles:TextColor(row.nameText, "WHITE")
+    row.subText:SetText(reward.isLoaded and "" or loadingText)
+end
+
+--- Lays out `rewards` (item or spell rewards, see SetButton and SetSpellButton) as a two-column grid at x, y on
+--- `parent`, `width` wide, under `captionText`. `writer` provides `Text(font, r, g, b, wrap, width)` and
+--- `Reward()` (pooled widgets). Returns the y below.
+function RewardGrid:Layout(writer, parent, rewards, x, y, width, captionText, loadingText)
+    if not rewards or #rewards == 0 then
         return y
     end
-    local caption = writer:Text("GameFontDisableSmall", 0.75, 0.70, 0.60, false, width)
+    local r, g, b = Styles:RGB("CAPTION")
+    local caption = writer:Text("GameFontDisableSmall", r, g, b, false, width)
     caption:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     caption:SetText(captionText)
     local top = y - 16
     local itemWidth = floor((width - COLUMN_GAP) / 2)
-    for i, itemID in ipairs(itemIDs) do
+    for i, reward in ipairs(rewards) do
         local column = (i - 1) % 2
         local rowIndex = floor((i - 1) / 2)
         local row = writer:Reward()
         row:SetSize(itemWidth, ROW_HEIGHT)
         row:SetPoint("TOPLEFT", parent, "TOPLEFT", x + column * (itemWidth + COLUMN_GAP),
             top - rowIndex * (ROW_HEIGHT + ROW_GAP))
-        self:SetButton(row, itemID, loadingText)
+        if reward.spellID then
+            self:SetSpellButton(row, reward, loadingText)
+        else
+            self:SetButton(row, reward, loadingText)
+        end
     end
-    return top - ceil(#itemIDs / 2) * (ROW_HEIGHT + ROW_GAP) - 8
+    return top - ceil(#rewards / 2) * (ROW_HEIGHT + ROW_GAP) - 8
 end
 
 -- ----------------------------------------------------------------------------

@@ -3,24 +3,29 @@
 -- An instance book (dungeons, raids) drawn from a template: the left page's
 -- header and boss, wing or quest list, the right page's overview, encounter
 -- and loot or quest, and the side tabs. Its text, sections, tabs, slots and
--- sizes all come from the template (Core/Templates), the Quests tab's from
--- the template's quest template (Core/UI/QuestGroup); the other files in
+-- sizes all come from the template (Core/Templates), the Quests side tab's from
+-- the template's quest template (Core/UI/QuestPages); the other files in
 -- this folder add its pages, tabs and updates.
 -- ============================================================================
 local addonName, ns = ...
-local addonNs = ns
-local Blocks = ns.UI.Blocks
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local setmetatable = setmetatable
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
+local Blocks = ns.UI.Blocks
 
 -- ----------------------------------------------------------------------------
--- 2. Module / Mixin Definition
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
+local Styles = ns.UI.Styles
 local InstanceBook = {}
 InstanceBook.__index = InstanceBook
 
@@ -34,9 +39,21 @@ function InstanceBook:T(key, ...)
     return ns.Templates:Text(self.template, key, ...)
 end
 
---- One of the page's settings by the template's name for it (`template.settingKeys`).
-function InstanceBook:Setting(name)
-    return ns.Settings:GetModuleSetting(self.template.settings, self.template.settingKeys[name])
+--- The level tag's words (LevelTag:ForEncounter), from the template.
+function InstanceBook:LevelWords()
+    return { zone = self:T("levelZone"), event = self:T("levelEvent"), rare = self:T("levelRare"),
+        level = self:T("level") }
+end
+
+--- The loot rows' type line words (ItemRow), from the template.
+function InstanceBook:ItemWords()
+    return { offHand = self:T("lootOffHand"), recipe = self:T("lootRecipe"), quest = self:T("lootQuest"),
+        collectible = self:T("lootCollectible"), other = self:T("lootOther"), unnamed = self:T("unnamedItem") }
+end
+
+--- One of the page's settings, by its saved key in the template's settings namespace (`template.settings`).
+function InstanceBook:Setting(key)
+    return ns.Settings:Get(self.template.settings, key)
 end
 
 --- The icon an encounter shows when it has no portrait (the template's encounter.icon slot).
@@ -44,20 +61,20 @@ function InstanceBook:EncounterIcon(boss)
     return ns.Templates.Resolver:Slot(self.template, "encounter.icon", boss, "EncounterStore", boss.key)
 end
 
---- Whether the boss list leaves out encounters known only by name; a template without the setting shows them.
+--- Whether the boss list leaves out encounters known only by name.
 function InstanceBook:HidesIncomplete()
-    return self.template.settingKeys.showIncomplete ~= nil and self:Setting("showIncomplete") ~= true
+    return self:Setting("showIncompleteBosses") ~= true
 end
 
 --- Initializes the Open-Book Split View inside `parent`.
 --- @param parent Frame
---- @param callbacks table `{ onSelectBoss, onSelectDungeonOverview, onTabChanged }`
+--- @param callbacks table `{ onSelectBoss, onSelectInstanceOverview, onTabChanged }`
 function InstanceBook:Init(parent, callbacks)
     if self.frame then
         return
     end
     self.onSelectBoss = callbacks and callbacks.onSelectBoss
-    self.onSelectDungeonOverview = callbacks and callbacks.onSelectDungeonOverview
+    self.onSelectInstanceOverview = callbacks and callbacks.onSelectInstanceOverview
     self.onTabChanged = callbacks and callbacks.onTabChanged
 
     local bookCfg = self.template.layout.book
@@ -69,29 +86,29 @@ function InstanceBook:Init(parent, callbacks)
     self.leftPage, self.rightPage = book.leftPage, book.rightPage
     local rightPage = book.rightPage
 
-    -- The left page's header: clicking the dungeon's medallion or name returns to its overview
+    -- The left page's header: clicking the instance's medallion or name returns to its overview
     self.header = Blocks.PageHeader:Create(book.leftPage, function()
-        if self.onSelectDungeonOverview then
-            self.onSelectDungeonOverview()
+        if self.onSelectInstanceOverview then
+            self.onSelectInstanceOverview()
         end
     end, function(owner)
-        if not self.currentDungeon then
+        if not self.currentInstance then
             return
         end
         GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(self.currentDungeon.name, 1.0, 0.82, 0.0)
+        Styles:TooltipLine(GameTooltip, self.currentInstance.name, "GOLD")
         if self.selectedBoss then
             if self.activeRightTab == "loot" then
-                GameTooltip:AddLine(self:T("headerToAllLoot"), 0.30, 0.92, 0.38)
+                Styles:TooltipLine(GameTooltip, self:T("headerToAllLoot"), "TOOLTIP_HINT")
             else
-                GameTooltip:AddLine(self:T("headerToOverview"), 0.30, 0.92, 0.38)
+                Styles:TooltipLine(GameTooltip, self:T("headerToOverview"), "TOOLTIP_HINT")
             end
         else
-            GameTooltip:AddLine(self:T("headerSelected"), 0.75, 0.75, 0.75)
+            Styles:TooltipLine(GameTooltip, self:T("headerSelected"), "TOOLTIP_OFF")
         end
         GameTooltip:Show()
     end)
-    self.dungeonMedallion = self.header.medallion
+    self.instanceMedallion = self.header.medallion
     self.leftDivider = self.header.divider
 
     local bossScroll, bossScrollChild = book.listScroll, book.listChild
@@ -127,14 +144,14 @@ function InstanceBook:Init(parent, callbacks)
                 return Favorites:IsFavorite(template, wing)
             end or nil,
         })
-    self.questList = Blocks.QuestList:Create(bossScroll, bossScrollChild, bookCfg.BOSS_BTN_WIDTH + 8,
+    self.instanceQuestList = Blocks.QuestButtonList:Create(bossScroll, bossScrollChild, bookCfg.BOSS_BTN_WIDTH + 8,
         bookCfg.BOSS_BTN_HEIGHT, function(quest)
             self:SelectQuest(quest)
         end)
 
     self.encounterDetail = Blocks.EncounterDetail:Create(rightPage, bookCfg.RIGHT_CONTENT_WIDTH)
 
-    -- Sub-Container 1: Instance Overview (Framed Dungeon Art + Lore)
+    -- Sub-Container 1: Instance Overview (Framed Instance Art + Lore)
     self.overview = Blocks.OverviewPane:Create(rightPage, bookCfg.ART_FRAME_WIDTH, bookCfg.ART_FRAME_HEIGHT)
     self.overviewPane = self.overview.frame
 
@@ -149,8 +166,8 @@ function InstanceBook:Init(parent, callbacks)
     self.questDetailContainer = questDetailContainer
 
     self.questDetail = Blocks.QuestDetail:Create(questDetailContainer, bookCfg.RIGHT_CONTENT_WIDTH)
-    -- The Quests tab's composer, from the template's quest template
-    self.quests = ns.UI.QuestGroup:New(ns.Templates:Get(self.template.quests), self)
+    -- The Quests side tab's composer, from the template's quest template
+    self.quests = ns.UI.QuestPages:New(ns.Templates:Get(self.template.quests), self)
 
     -- Overview, Loot and Quests side tabs on the window's right edge
     self:BuildRightSideTabs(frame)
@@ -158,15 +175,15 @@ function InstanceBook:Init(parent, callbacks)
     self:RegisterUpdates(frame)
 end
 
---- Shows a dungeon's wing selection page: its wings on the left, its overview on the right.
---- @param dungeon table a dungeon view with wings (InstanceAccess)
+--- Shows an instance's wing selection page: its wings on the left, its overview on the right.
+--- @param instance table an instance view with wings (InstanceAccess)
 --- @param onSelectWing function `function(wing)`
 --- @param searchQuery string|nil the live search; filters the wing list
-function InstanceBook:SetWingContext(dungeon, onSelectWing, searchQuery)
+function InstanceBook:SetWingContext(instance, onSelectWing, searchQuery)
     self.wingPage = true
     self.searchQuery = searchQuery or ""
     self.onSelectWing = onSelectWing
-    self.currentDungeon = dungeon
+    self.currentInstance = instance
     self.selectedBoss = nil
     self.selectedQuest = nil
     self.activeRightTab = "overview"
@@ -177,14 +194,14 @@ function InstanceBook:SetWingContext(dungeon, onSelectWing, searchQuery)
     self:RefreshRightPage()
 end
 
---- Sets the active dungeon and optional selected boss, then refreshes both pages.
---- @param dungeon table
+--- Sets the active instance and optional selected boss, then refreshes both pages.
+--- @param instance table
 --- @param boss table|nil
 --- @param searchQuery string|nil
 --- @param preserveRightTab boolean|nil
-function InstanceBook:SetContext(dungeon, boss, searchQuery, preserveRightTab)
+function InstanceBook:SetContext(instance, boss, searchQuery, preserveRightTab)
     self.wingPage = false
-    self.currentDungeon = dungeon
+    self.currentInstance = instance
     self.selectedBoss = boss
     self.selectedQuest = nil
     self.suppressSearchAutoBoss = (preserveRightTab == true and boss == nil)
@@ -238,7 +255,7 @@ function InstanceBook:SetSelectedBoss(boss)
     self:RefreshRightPage()
 end
 
---- Selects a quest on the Quests tab and shows it on the right page.
+--- Selects a quest on the Quests side tab and shows it on the right page.
 function InstanceBook:SelectQuest(quest)
     self.selectedQuest = quest
     self:RefreshLeftPage()
@@ -250,12 +267,12 @@ function InstanceBook:ShownEncounterSections()
     return self.shownEncounterSections or {}
 end
 
---- The open instance's quest rows by section, as the Quests tab lists them (QuestGroup:Rows).
+--- The open instance's quest rows by section, as the Quests side tab lists them (QuestPages:Rows).
 function InstanceBook:QuestRows()
-    if not self.currentDungeon then
+    if not self.currentInstance then
         return {}
     end
-    return self.quests:Rows(self.quests:Lists(self.currentDungeon), self.selectedQuest)
+    return self.quests:Rows(self.quests:Lists(self.currentInstance), self.selectedQuest)
 end
 
 function InstanceBook:Show()
@@ -271,6 +288,6 @@ function InstanceBook:Hide()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.InstanceBook = InstanceBook

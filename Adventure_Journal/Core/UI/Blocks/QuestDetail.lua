@@ -1,7 +1,9 @@
 -- ============================================================================
 -- Adventure Journal - Core/UI/Blocks/QuestDetail.lua
--- A quest's page: a header (title, meta line, class and faction crests, divider) over a
--- scrolling body, drawn from QuestPage.lua's models. A questline shows each step
+-- A quest's page: a header (DetailHeader: title, meta line, crests, divider)
+-- over a scrolling body, drawn from QuestPage.lua's models. A page can open
+-- with a lead (QuestSections:Lead: the quest's title and meta line, on the
+-- Collectibles tab, whose header is the item's). A questline shows each step
 -- as a banner that opens to its sections (the first unfinished step starts
 -- open; Questline.lua); a single quest shows its sections directly. Also the
 -- writer the sections draw through: pooled texts, dividers, rewards, banners
@@ -15,6 +17,7 @@ local addonName, ns = ...
 local ipairs = ipairs
 local pairs = pairs
 local max = math.max
+local min = math.min
 local setmetatable = setmetatable
 local CreateFrame = CreateFrame
 
@@ -23,12 +26,6 @@ local CreateFrame = CreateFrame
 -- ----------------------------------------------------------------------------
 local Blocks = ns.UI.Blocks
 local Styles = ns.UI.Styles
-local CREST = { Horde = "Interface\\Timer\\Horde-Logo", Alliance = "Interface\\Timer\\Alliance-Logo" }
--- The class crest is a medallion whose ring matches the faction crest's height; the ring reaches past the icon
-local CLASS_ICON_SIZE, CLASS_RING_SIZE = 28, 38
-local RING_OVERHANG = (CLASS_RING_SIZE - CLASS_ICON_SIZE) / 2
--- Trims the class art's own rim so only our ring frames it
-local CLASS_ART_TRIM = 0.06
 local DEFAULT_WIDTH = 340
 
 local function acquire(pools, kind, index, create)
@@ -42,12 +39,6 @@ local function acquire(pools, kind, index, create)
     return widget
 end
 
-local function shadowed(fs)
-    fs:SetShadowColor(0, 0, 0, 1.0)
-    fs:SetShadowOffset(1, -1)
-    return fs
-end
-
 -- ----------------------------------------------------------------------------
 -- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
@@ -58,44 +49,13 @@ QuestDetail.__index = QuestDetail
 --- the shared header sizes (Styles.SIZES).
 function QuestDetail:Create(container, contentWidth)
     local detail = setmetatable({ container = container, counts = {},
-        pools = { text = {}, reward = {}, banner = {}, pin = {}, logButton = {}, divider = {} } }, QuestDetail)
-    local sizes = Styles.SIZES
-    local drop = sizes.RIGHT_PAGE_DROP
-    detail.titleY = sizes.HEADER_MEDALLION_Y - sizes.HEADER_TITLE_DROP + drop
-    local centerY = sizes.HEADER_MEDALLION_Y - sizes.HEADER_MEDALLION / 2 + drop
-
-    local divider = Blocks.Divider:CreateHorizontal(container, 4)
-    divider:SetPoint("TOPLEFT", container, "TOPLEFT", 6, sizes.HEADER_DIVIDER_Y + drop)
-    divider:SetPoint("TOPRIGHT", container, "TOPRIGHT", -12, sizes.HEADER_DIVIDER_Y + drop)
-
-    local crest = container:CreateTexture(nil, "OVERLAY", nil, 6)
-    crest:SetSize(38, 38)
-    crest:SetPoint("RIGHT", container, "TOPRIGHT", -12, centerY)
-    crest:Hide()
-    detail.crest = crest
-    detail.centerY = centerY
-
-    local classCrest = Blocks.Medallion:Create(container, CLASS_ICON_SIZE, CLASS_RING_SIZE)
-    classCrest:Hide()
-    detail.classCrest = classCrest
-
-    local title = shadowed(container:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge"))
-    title:SetJustifyH("LEFT")
-    title:SetWordWrap(true)
-    title:SetSpacing(2)
-    title:SetTextColor(1.0, 0.82, 0.0)
-    detail.title = title
-
-    local meta = shadowed(container:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"))
-    meta:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-    meta:SetJustifyH("LEFT")
-    meta:SetWordWrap(false)
-    meta:SetTextColor(0.82, 0.72, 0.52)
-    detail.meta = meta
-    detail:AnchorHeader()
+        pools = { text = {}, reward = {}, banner = {}, pin = {}, logButton = {}, divider = {}, medallion = {},
+            linkButton = {}, marker = {} } },
+        QuestDetail)
+    detail.header = Blocks.DetailHeader:Create(container)
 
     local scroll = ns.UI.ScrollFrame:Create(container)
-    scroll:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -8)
+    scroll:SetPoint("TOPLEFT", detail.header.divider, "BOTTOMLEFT", 0, -8)
     scroll:SetPoint("BOTTOMRIGHT", container, "BOTTOMRIGHT", -22, 10)
     detail.scroll = scroll
     local child = CreateFrame("Frame", nil, scroll)
@@ -106,65 +66,14 @@ function QuestDetail:Create(container, contentWidth)
     return detail
 end
 
---- The class crest sits left of the faction crest, or in its place when there's none. Title and meta run to the
---- leftmost crest that shows, else to the page's edge.
-function QuestDetail:AnchorHeader()
-    self.classCrest:ClearAllPoints()
-    if self.crest:IsShown() then
-        self.classCrest:SetPoint("RIGHT", self.crest, "LEFT", -4 - RING_OVERHANG, 0)
-    else
-        self.classCrest:SetPoint("RIGHT", self.container, "TOPRIGHT", -12 - RING_OVERHANG, self.centerY)
-    end
-    local classShown = self.classCrest:IsShown()
-    local crest = (classShown and self.classCrest) or (self.crest:IsShown() and self.crest) or nil
-    local right = crest or self.container
-    local point = crest and "LEFT" or "RIGHT"
-    local x = (classShown and -6 - RING_OVERHANG) or (crest and -6) or -12
-    self.title:ClearAllPoints()
-    self.title:SetPoint("TOPLEFT", self.container, "TOPLEFT", 6, self.titleY)
-    self.title:SetPoint("RIGHT", right, point, x, 0)
-    self.meta:SetPoint("RIGHT", right, point, x, 0)
-end
-
---- Fills the header from `header` (`{ title, meta, faction, classOnly }`; the faction and the class pick the
---- crests).
+--- Fills the header from `header` (`{ title, meta, faction, classOnly, marker }`, DetailHeader:Set).
 function QuestDetail:SetHeader(header)
-    self.title:SetText(header.title)
-    local crest = CREST[header.faction]
-    if crest then
-        self.crest:SetTexture(crest)
-        self.crest:SetTexCoord(0, 1, 0, 1)
-        self.crest:SetSize(38, 38)
-        self.crest:Show()
-    else
-        self.crest:Hide()
-    end
-    local info, file = nil, nil
-    if header.classOnly then
-        info, file = ns.GameApi:GetAtlasInfo("classicon-" .. header.classOnly:lower())
-    end
-    if info then
-        local icon = self.classCrest.icon
-        local trimU = (info.rightTexCoord - info.leftTexCoord) * CLASS_ART_TRIM
-        local trimV = (info.bottomTexCoord - info.topTexCoord) * CLASS_ART_TRIM
-        icon:SetTexture(file)
-        icon:SetTexCoord(info.leftTexCoord + trimU, info.rightTexCoord - trimU,
-            info.topTexCoord + trimV, info.bottomTexCoord - trimV)
-        Blocks.Medallion:SyncRing(self.classCrest)
-        self.classCrest:Show()
-    else
-        self.classCrest:Hide()
-    end
-    self:AnchorHeader()
-    self.meta:SetText(header.meta)
+    self.header:Set(header)
 end
 
 --- Empties the page.
 function QuestDetail:Clear()
-    self.title:SetText("")
-    self.meta:SetText("")
-    self.crest:Hide()
-    self.classCrest:Hide()
+    self.header:Clear()
     self:Begin()
 end
 
@@ -198,6 +107,7 @@ function QuestDetail:Text(font, r, g, b, wrap, width)
     fs:SetWidth(width or self.textWidth)
     fs:SetJustifyH("LEFT")
     fs:SetWordWrap(wrap ~= false)
+    fs:SetSpacing(0)
     if font == "GameFontHighlightSmall" then
         ns.UI.WindowBackground:ColorBodyText(fs, r or 1.0, g or 1.0, b or 1.0)
     else
@@ -232,6 +142,34 @@ function QuestDetail:LogButton()
     end)
 end
 
+--- A pooled medallion of `iconSize` in a `ringSize` ring (the lead's portrait).
+function QuestDetail:Medallion(iconSize, ringSize)
+    return acquire(self.pools, "medallion", self:Next("medallion"), function()
+        return Blocks.Medallion:Create(self.child, iconSize, ringSize)
+    end)
+end
+
+--- A pooled texture for a marker beside a line of text (a tally line's source).
+function QuestDetail:Marker()
+    local marker = acquire(self.pools, "marker", self:Next("marker"), function()
+        return self.child:CreateTexture(nil, "OVERLAY")
+    end)
+    marker:SetTexCoord(0, 1, 0, 1)
+    marker:SetDesaturated(false)
+    Styles:Tint(marker, "WHITE")
+    return marker
+end
+
+--- A pooled, invisible button (a lead's link over its portrait and title).
+function QuestDetail:LinkButton()
+    return acquire(self.pools, "linkButton", self:Next("linkButton"), function()
+        local button = CreateFrame("Button", nil, self.child)
+        button:SetFrameLevel(self.child:GetFrameLevel() + 20)
+        button:RegisterForClicks("LeftButtonUp")
+        return button
+    end)
+end
+
 function QuestDetail:Divider()
     local bar = acquire(self.pools, "divider", self:Next("divider"), function()
         return Blocks.Divider:CreateHorizontal(self.child, 4)
@@ -242,10 +180,11 @@ end
 
 -- Body ---------------------------------------------------------------------------
 
---- Draws `page` (QuestPage.lua's model): a questline's steps, or a single quest's sections.
+--- Draws `page` (QuestPage.lua's model): its lead when it has one, then a questline's steps or a single quest's
+--- sections.
 function QuestDetail:Render(page)
     self.page = page
-    local width = self.scroll:GetWidth() or DEFAULT_WIDTH
+    local width = self.scroll:GetWidth()
     if width <= 20 then
         width = DEFAULT_WIDTH
     end
@@ -253,32 +192,54 @@ function QuestDetail:Render(page)
     self.child:SetWidth(width)
     self:Begin()
 
-    local y
+    self.pendingScroll = nil
+    local y = -4
+    if page.lead then
+        y = Blocks.QuestSections:Lead(self, page.lead, 4, y)
+    end
     if page.steps then
-        y = self:RenderQuestline(page)
+        y = self:RenderQuestline(page, y)
     else
-        y = self:RenderSingle(page)
+        local textX = 58
+        y = self:RenderSections(page.sections, page.pinText, {
+            x = 4, pinX = 14, textX = textX, fieldWidth = self.textWidth - textX, giverGap = 16,
+            rewardsInset = 4, gridWidth = self.contentWidth - 8,
+        }, y)
     end
     local height = max(1, -y + 20)
     self.child:SetHeight(height)
     ns.UI.ScrollFrame:UpdateBar(self.scroll, height)
+
+    -- A questline opened fresh lands on its open step (Questline.lua); every other draw keeps the scroll as is
+    local target = self.pendingScroll
+    if target then
+        self.pendingScroll = nil
+        local range = max(0, height - self.scroll:GetHeight())
+        self.scroll:SetVerticalScroll(min(target, range))
+    end
 end
 
---- A single quest's sections, full width.
-function QuestDetail:RenderSingle(page)
+--- Draws `sections` from `y` (a single quest's, or a questline's open step's) and returns the next y. `at`: `x`
+--- and `width` (nil: the writer's text width) for the text sections; `pinX`, `textX`, `fieldWidth` and `giverGap`
+--- for the giver rows (a source row has 12 under it); `rewardsInset` and `gridWidth` for the rewards.
+function QuestDetail:RenderSections(sections, pinText, at, y)
     local Sections = Blocks.QuestSections
-    local pinX, textX = 14, 58
-    local y = -4
-    for _, section in ipairs(page.sections) do
-        if section.kind == "objectives" then
-            y = Sections:Objectives(self, section, 4, y)
-        elseif section.kind == "giver" then
-            y = Sections:GiverRow(self, section, page.pinText, pinX, textX, y, self.textWidth - textX,
-                section.role == "source" and 12 or 16)
-        elseif section.kind == "requirements" then
-            y = Sections:Requirements(self, section, 4, y)
-        elseif section.kind == "rewards" then
-            y = Sections:Rewards(self, section, 4, y, 4, nil, self.contentWidth - 8)
+    local x, width = at.x, at.width
+    for _, section in ipairs(sections) do
+        local kind = section.kind
+        if kind == "objectives" then
+            y = Sections:Objectives(self, section, x, y, width)
+        elseif kind == "giver" then
+            y = Sections:GiverRow(self, section, pinText, at.pinX, at.textX, y, at.fieldWidth,
+                section.role == "source" and 12 or at.giverGap)
+        elseif kind == "requirements" or kind == "unlocks" or kind == "list" then
+            y = Sections:Requirements(self, section, x, y, width)
+        elseif kind == "description" then
+            y = Sections:Description(self, section, x, y, width)
+        elseif kind == "tally" then
+            y = Sections:Tally(self, section, x, y, width)
+        elseif kind == "rewards" then
+            y = Sections:Rewards(self, section, x, y, at.rewardsInset, width, at.gridWidth)
         end
     end
     return y

@@ -14,8 +14,14 @@ local addonName, ns = ...
 local DataStore = ns.DataStore
 
 -- ----------------------------------------------------------------------------
--- 2. Store Definition
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
+-- Store Definition
 DataStore.StoreBase:New({
     name = "ZoneStore",
     kind = "Zone",
@@ -26,3 +32,8 @@ DataStore.StoreBase:New({
         fishingSkill = { type = "number", comment = "Fishing skill needed; the lowest of the zone's areas." },
     },
 })
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

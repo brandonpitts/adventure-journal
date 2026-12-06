@@ -14,14 +14,13 @@ local setmetatable = setmetatable
 local CreateFrame = CreateFrame
 local CreateColor = CreateColor
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 local Blocks = ns.UI.Blocks
 local Styles = ns.UI.Styles
-local LORE = { 0.92, 0.85, 0.72 }
+local LORE = Styles.COLORS.LORE
 
 local function createMapButton(pane, anchor)
     local btn = CreateFrame("Button", nil, pane, "UIPanelButtonTemplate")
@@ -30,22 +29,22 @@ local function createMapButton(pane, anchor)
     btn:RegisterForClicks("LeftButtonUp")
     local icon = btn:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
-    icon:SetAtlas("Dungeon")
+    icon:SetAtlas(Styles.ASSETS.ENTRANCE_ATLAS)
     icon:SetPoint("LEFT", btn, "LEFT", 36, 0)
     local label = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetText("Show on Map")
-    label:SetTextColor(1.0, 0.82, 0.15)
+    Styles:TextColor(label, "LABEL_GOLD")
     label:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    btn.label = label
     btn:SetScript("OnEnter", function(b)
         if not b.entrance then
             return
         end
         GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Show on World Map", 1.0, 0.82, 0.0)
+        Styles:TooltipLine(GameTooltip, b.text.title, "GOLD")
         if b.entrance.name then
-            GameTooltip:AddLine(format(b.text.named, b.entrance.name), 1.0, 1.0, 1.0, true)
+            Styles:TooltipLine(GameTooltip, format(b.text.named, b.entrance.name), "WHITE", true)
         else
-            GameTooltip:AddLine(b.text.unnamed, 1.0, 1.0, 1.0, true)
+            Styles:TooltipLine(GameTooltip, b.text.unnamed, "WHITE", true)
         end
         GameTooltip:Show()
     end)
@@ -53,7 +52,7 @@ local function createMapButton(pane, anchor)
         GameTooltip:Hide()
     end)
     btn:SetScript("OnClick", function(b)
-        PlaySound(Styles.SOUNDS.CLICK)
+        ns.GameApi:PlaySound("SELECT")
         if b.entrance then
             ns.GameApi:OpenWorldMap(b.entrance.uiMapID)
         end
@@ -81,7 +80,7 @@ function OverviewPane:Create(page, artWidth, artHeight)
     local backing = artBox:CreateTexture(nil, "BACKGROUND")
     backing:SetAllPoints(artBox)
     backing:SetTexture(Styles.ASSETS.WHITE_8X8)
-    backing:SetVertexColor(0.06, 0.05, 0.04, 0.98)
+    Styles:Tint(backing, "ART_BACKING")
 
     local art = artBox:CreateTexture(nil, "ARTWORK", nil, 0)
     art:SetPoint("TOPLEFT", artBox, "TOPLEFT", 2, -2)
@@ -94,19 +93,20 @@ function OverviewPane:Create(page, artWidth, artHeight)
     shade:SetPoint("TOPRIGHT", artBox, "TOPRIGHT", -2, -2)
     shade:SetHeight(48)
     shade:SetTexture(Styles.ASSETS.WHITE_8X8)
-    shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.05), CreateColor(0, 0, 0, 0.80))
+    shade:SetGradient("VERTICAL", CreateColor(Styles:Color("ART_SHADE_BOTTOM")),
+        CreateColor(Styles:Color("ART_SHADE_TOP")))
 
     local banner = artBox:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     banner:SetPoint("TOP", artBox, "TOP", 0, -14)
-    banner:SetTextColor(1.0, 0.84, 0.18)
+    Styles:TextColor(banner, "ART_BANNER")
     overview.banner = banner
 
     local border = CreateFrame("Frame", nil, artBox, "BackdropTemplate")
     border:SetPoint("TOPLEFT", artBox, "TOPLEFT", -8, 8)
     border:SetPoint("BOTTOMRIGHT", artBox, "BOTTOMRIGHT", 8, -8)
     border:SetFrameLevel(artBox:GetFrameLevel() + 5)
-    border:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 24 })
-    border:SetBackdropBorderColor(1, 1, 1, 1)
+    border:SetBackdrop({ edgeFile = Styles.ASSETS.ART_BORDER, edgeSize = 24 })
+    border:SetBackdropBorderColor(Styles:Color("WHITE"))
 
     local divider = Blocks.Divider:CreateHorizontal(pane, 4)
     divider:SetPoint("TOPLEFT", artBox, "BOTTOMLEFT", 0, -14)
@@ -126,12 +126,14 @@ function OverviewPane:Create(page, artWidth, artHeight)
 end
 
 --- Shows `instance` with `lore` under its art (nil leaves it blank). `entrance` (InstanceAccess:GetEntrance) shows
---- the Show on Map button; nil hides it. `mapText`: the button's tooltip lines, `{ named, unnamed }`.
+--- the Show on Map button; nil hides it. `mapText`: the button's words, `{ button, title (the tooltip's first line),
+--- named (a format taking the entrance's name), unnamed }`.
 function OverviewPane:Show(instance, entrance, lore, mapText)
     self.banner:SetText((instance.fullName or ""):upper())
     Blocks.InstanceArt:Apply(self.art, instance)
     self.lore:SetText(lore or "")
     self.mapButton.text = mapText
+    self.mapButton.label:SetText(mapText.button)
     ns.UI.WindowBackground:ColorBodyText(self.lore, LORE[1], LORE[2], LORE[3])
     self.mapButton.entrance = entrance
     self.mapButton:SetShown(entrance ~= nil)

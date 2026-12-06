@@ -14,8 +14,14 @@ local addonName, ns = ...
 local DataStore = ns.DataStore
 
 -- ----------------------------------------------------------------------------
--- 2. Store Definition
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
+-- Store Definition
 DataStore.StoreBase:New({
     name = "AreaStore",
     kind = "Area",
@@ -25,3 +31,8 @@ DataStore.StoreBase:New({
         instanceID = { type = "number", links = "InstanceStore", comment = "The instance it's in." },
     },
 })
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

@@ -18,7 +18,7 @@ local pi = math.pi
 -- Step buttons are drawn with the Home button's smooth art (NavigationBar.xml, `NavMenu-HomeButton-*` in
 -- CS_HelpTextures) instead of the tiled strip: a stretched body slice plus the fixed pointed tip.
 local STEP_ART = {
-    file = "Interface\\HelpFrame\\CS_HelpTextures",
+    file = ns.UI.Styles.ASSETS.BREADCRUMB_STEP,
     width = 512,                   -- the texture's width in pixels
     right = 0.70312500,            -- right edge of the Home cut (its tip)
     bodySlicePx = 64,              -- body pixels stretched to fill the button, taken just left of the tip
@@ -43,7 +43,7 @@ local STEP_TONE = {
 -- `MenuArrowButton.Art`: an up arrow in SquareButtonTextures) turned to point left
 local OVERFLOW_WIDTH = 44
 local ARROW = {
-    file = "Interface\\Buttons\\SquareButtonTextures",
+    file = ns.UI.Styles.ASSETS.BREADCRUMB_ARROW,
     left = 0.45312500, right = 0.64062500, top = 0.01562500, bottom = 0.20312500,
     size = 12,
 }

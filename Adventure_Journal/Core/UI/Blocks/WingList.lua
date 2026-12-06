@@ -12,15 +12,15 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
 local max = math.max
+local format = string.format
 local setmetatable = setmetatable
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
-local Blocks = ns.UI.Blocks
 local Styles = ns.UI.Styles
+local Blocks = ns.UI.Blocks
 local LEFT_MARGIN = 26
 local START_Y = -16
 
@@ -60,7 +60,7 @@ function WingList:CreateCard()
         card:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     end
     card:SetScript("OnClick", function(c, button)
-        PlaySound(Styles.SOUNDS.CLICK)
+        ns.GameApi:PlaySound("SELECT")
         if not c.wing then
             return
         end
@@ -85,7 +85,8 @@ function WingList:CreateCard()
     return card
 end
 
---- Draws `wings` (instance views). `options`: `showLevel`, `useDifficultyColor`.
+--- Draws `wings` (instance views). `options`: `showLevel`, `useDifficultyColor`, `levelText` (a format taking the
+--- level, such as "Lv %s").
 function WingList:Render(wings, options)
     self:Hide()
     local y = START_Y
@@ -97,12 +98,12 @@ function WingList:Render(wings, options)
         card:SetPoint("TOPLEFT", self.child, "TOPLEFT", LEFT_MARGIN, y)
         card.nameText:SetText(wing.name)
         Blocks.StoneCard:SetInstancePicture(card, wing)
-        card.subText:SetText(wing.level and ("Lvl " .. wing.level) or "")
+        card.subText:SetText(wing.level and format(options.levelText, wing.level) or "")
         card.subText:SetShown(options.showLevel)
         if options.useDifficultyColor then
             card.subText:SetTextColor(Blocks.LevelTag:InstanceColor(wing))
         else
-            card.subText:SetTextColor(1, 1, 1)
+            Styles:TextColor(card.subText, "WHITE")
         end
         self:UpdateStar(card)
         card:Show()

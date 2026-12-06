@@ -14,8 +14,14 @@ local addonName, ns = ...
 local DataStore = ns.DataStore
 
 -- ----------------------------------------------------------------------------
--- 2. Store Definition
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
+-- Store Definition
 DataStore.StoreBase:New({
     name = "FlightPointStore",
     kind = "Flight Point",
@@ -25,3 +31,8 @@ DataStore.StoreBase:New({
         y       = { type = "number", required = true, comment = "Position on the map, 0-1." },
     },
 })
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

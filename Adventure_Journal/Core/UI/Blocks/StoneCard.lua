@@ -12,10 +12,8 @@ local addonName, ns = ...
 -- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
-local pcall = pcall
 local math = math
 local CreateFrame = CreateFrame
-local C_AddOns = C_AddOns
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
@@ -97,14 +95,10 @@ end
 local function setStone(tex)
     if not stoneTile then
         stoneTile = {}
-        pcall(C_AddOns.LoadAddOn, "Blizzard_Collections")
-        local ok, frame = pcall(CreateFrame, "Frame", nil, nil, "CollectionsBackgroundTemplate")
-        local tile = ok and frame and frame.BackgroundTile
-        if tile then
-            stoneTile.atlas = tile.GetAtlas and tile:GetAtlas()
-            stoneTile.file = tile:GetTexture()
-            frame:Hide()
-        end
+        local frame = GameApi:CreateCollectionsBackground(nil)
+        stoneTile.atlas = frame.BackgroundTile:GetAtlas()
+        stoneTile.file = frame.BackgroundTile:GetTexture()
+        frame:Hide()
     end
     if stoneTile.atlas then
         tex:SetAtlas(stoneTile.atlas)
@@ -119,7 +113,7 @@ local function setStone(tex)
 end
 
 local function shadowed(fontString)
-    fontString:SetShadowColor(0, 0, 0, 1)
+    fontString:SetShadowColor(Styles:Color("TEXT_SHADOW"))
     fontString:SetShadowOffset(1, -1)
     return fontString
 end
@@ -153,9 +147,10 @@ function StoneCard:Create(parentFrame, width, height, options)
     local hover = drawFrame(button, 2, HOVER, width, height, options.noFade)
     showPieces(pressed, false)
     showPieces(hover, false)
-    button:HookScript("OnMouseDown", function() showPieces(pressed, true) end)
+    -- A disabled card neither lights nor sinks
+    button:HookScript("OnMouseDown", function(b) showPieces(pressed, b:IsEnabled()) end)
     button:HookScript("OnMouseUp", function() showPieces(pressed, false) end)
-    button:HookScript("OnEnter", function() showPieces(hover, true) end)
+    button:HookScript("OnEnter", function(b) showPieces(hover, b:IsEnabled()) end)
     button:HookScript("OnLeave", function() showPieces(hover, false) end)
     button:HookScript("OnHide", function() showPieces(pressed, false) showPieces(hover, false) end)
     if options.noText then
@@ -171,14 +166,16 @@ function StoneCard:Create(parentFrame, width, height, options)
     nameText:SetPoint("RIGHT", button, "RIGHT", -16, 0)
     nameText:SetJustifyH("LEFT")
     nameText:SetWordWrap(false)
-    nameText:SetTextColor(1, 0.82, 0)
+    Styles:TextColor(nameText, "GOLD")
     button.nameText = nameText
+    button.nameColor = "GOLD"
 
     local subText = shadowed(button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     subText:SetPoint("TOPLEFT", nameText, "BOTTOMLEFT", 0, -2)
     subText:SetJustifyH("LEFT")
-    subText:SetTextColor(1, 1, 1)
+    Styles:TextColor(subText, "WHITE")
     button.subText = subText
+    button.subColor = "WHITE"
 
     return button
 end
@@ -219,24 +216,35 @@ end
 --- @return Button
 function StoneCard:AddCenteredText(button)
     local nameText = shadowed(button:CreateFontString(nil, "OVERLAY"))
-    if not pcall(nameText.SetFont, nameText, "Fonts\\MORPHEUS.TTF", 14, "") or not nameText:GetFont() then
-        nameText:SetFontObject("QuestTitleFont")
-    end
+    local font = Styles.FONTS.CARD_NAME
+    nameText:SetFont(font.file, font.size, font.flags)
     -- Raised by half the levels line so the two read as one centered block
     nameText:SetPoint("LEFT", button, "LEFT", 12, 6)
     nameText:SetPoint("RIGHT", button, "RIGHT", -12, 6)
     nameText:SetJustifyH("CENTER")
     nameText:SetWordWrap(true)
-    nameText:SetTextColor(1.0, 0.82, 0.15)
+    Styles:TextColor(nameText, "LABEL_GOLD")
     button.nameText = nameText
+    button.nameColor = "LABEL_GOLD"
     button.upperName = true
 
     local subText = shadowed(button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     subText:SetPoint("TOP", nameText, "BOTTOM", 0, -3)
     subText:SetJustifyH("CENTER")
-    subText:SetTextColor(0.92, 0.86, 0.70)
+    Styles:TextColor(subText, "CARD_SUBTEXT")
     button.subText = subText
+    button.subColor = "CARD_SUBTEXT"
     return button
+end
+
+--- Enables or disables `button` (a card with text): a disabled card can't be clicked, doesn't light, and its text
+--- is grey.
+--- @param button Button
+--- @param disabled boolean
+function StoneCard:SetDisabled(button, disabled)
+    button:SetEnabled(not disabled)
+    Styles:TextColor(button.nameText, disabled and "CARD_DISABLED" or button.nameColor)
+    Styles:TextColor(button.subText, disabled and "CARD_DISABLED" or button.subColor)
 end
 
 --- Shows an instance's (or wing's) loading screen in a picture card, cropped to it. With no art the window is
@@ -260,17 +268,21 @@ function StoneCard:SetInstancePicture(button, instance, showMissingArt, centerV)
     end
 end
 
+--- The size of `button`'s window (the card inside its frame): width, height.
+function StoneCard:WindowSize(button)
+    return button:GetWidth() - WINDOW[1] - WINDOW[3], button:GetHeight() - WINDOW[2] - WINDOW[4]
+end
+
 --- Crops the picture already set on `button.window` to the card: drawn at one scale on every card, centered
 --- across and at `centerV` down (default the standard crop; kept inside the picture), dimmed a little so the
 --- text reads.
 function StoneCard:CropPicture(button, centerV)
-    local windowW = button:GetWidth() - WINDOW[1] - WINDOW[3]
-    local windowH = button:GetHeight() - WINDOW[2] - WINDOW[4]
+    local windowW, windowH = self:WindowSize(button)
     local halfU = math.min(windowW / PICTURE.w, 1) / 2
     local halfV = math.min(windowH / PICTURE.h, 1) / 2
     local center = math.max(halfV, math.min(1 - halfV, centerV or PICTURE.centerV))
     button.window:SetTexCoord(0.5 - halfU, 0.5 + halfU, center - halfV, center + halfV)
-    button.window:SetVertexColor(0.6, 0.6, 0.6)
+    Styles:Tint(button.window, "CARD_WINDOW_DIM")
 end
 
 -- ----------------------------------------------------------------------------

@@ -12,14 +12,13 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
 local SetCursor = SetCursor
 local ResetCursor = ResetCursor
-local SOUNDKIT = SOUNDKIT
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+local Styles = ns.UI.Styles
 -- The game's travel-directions arrow (Wowpedia: Iconsmall-obj265), 26x34, drawn two text lines tall
 local ATLAS = "poi-traveldirections-arrow"
 local WIDTH, HEIGHT = 24, 31
@@ -30,22 +29,22 @@ local function setOffset(btn, x, y)
 end
 
 local function onEnter(btn)
-    SetCursor("Interface\\CURSOR\\Point")
-    btn.icon:SetVertexColor(1.0, 0.95, 0.60, 1.0)
+    SetCursor(Styles.ASSETS.POINTER_CURSOR)
+    Styles:Tint(btn.icon, "ICON_HOVER")
     GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(btn.text.title, 1.0, 0.82, 0.0)
-    GameTooltip:AddLine(btn.text.hint, 0.25, 0.92, 0.32, true)
+    Styles:TooltipLine(GameTooltip, btn.text.title, "GOLD")
+    Styles:TooltipLine(GameTooltip, btn.text.hint, "TOOLTIP_HINT", true)
     GameTooltip:Show()
 end
 
 local function onLeave(btn)
     ResetCursor()
-    btn.icon:SetVertexColor(1.0, 1.0, 1.0, 1.0)
+    Styles:Tint(btn.icon, "WHITE")
     GameTooltip:Hide()
 end
 
 local function onClick(btn)
-    PlaySound(SOUNDKIT.IG_MAINMENU_OPTION)
+    ns.GameApi:PlaySound("CLICK")
     ns.GameApi:OpenQuestInLog(btn.questID)
 end
 
@@ -72,7 +71,7 @@ function QuestLogButton:Create(parent)
     hl:SetSize(WIDTH, HEIGHT)
     hl:SetAtlas(ATLAS)
     hl:SetBlendMode("ADD")
-    hl:SetVertexColor(0.95, 0.80, 0.35, 0.35)
+    Styles:Tint(hl, "ICON_HIGHLIGHT")
     btn.hl = hl
     setOffset(btn, 0, 0)
 
@@ -88,7 +87,7 @@ end
 --- Points the button at `questID`. `text` is the tooltip's wording: `{ title, hint }`.
 function QuestLogButton:Configure(btn, questID, text)
     btn.questID, btn.text = questID, text
-    btn.icon:SetVertexColor(1.0, 1.0, 1.0, 1.0)
+    Styles:Tint(btn.icon, "WHITE")
 end
 
 -- ----------------------------------------------------------------------------

@@ -5,7 +5,7 @@
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local table = table
 local ipairs = ipairs
@@ -20,9 +20,11 @@ local IsControlKeyDown = IsControlKeyDown
 local IsShiftKeyDown = IsShiftKeyDown
 local IsAltKeyDown = IsAltKeyDown
 local Constants = ns.Constants
-
 local BINDING_ACTION = Constants.BINDING_ACTION
 
+-- ----------------------------------------------------------------------------
+-- 2. Private File Helpers & Constants
+-- ----------------------------------------------------------------------------
 local MODIFIER_KEYS = {
     LSHIFT = true,
     RSHIFT = true,
@@ -41,15 +43,8 @@ local PRETTY_MODIFIERS = {
     META = "Cmd",
 }
 
--- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
--- ----------------------------------------------------------------------------
-
 --- Persists the active binding set to disk via Blizzard's binding manager.
 local function saveActiveBindingSet()
-    if not SaveBindings or not GetCurrentBindingSet then
-        return
-    end
     local currentSet = GetCurrentBindingSet()
     if currentSet then
         SaveBindings(currentSet)
@@ -58,9 +53,6 @@ end
 
 --- Unbinds all keys currently assigned to `BINDING_ACTION`.
 local function unbindAllCurrentKeys()
-    if not GetBindingKey or not SetBinding then
-        return
-    end
     local numKeys = select("#", GetBindingKey(BINDING_ACTION))
     for i = numKeys, 1, -1 do
         local existingKey = select(i, GetBindingKey(BINDING_ACTION))
@@ -71,7 +63,7 @@ local function unbindAllCurrentKeys()
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local KeybindManager = {}
 
@@ -88,13 +80,13 @@ end
 --- @return string
 function KeybindManager:BuildKeyCombo(key)
     local combo = ""
-    if IsControlKeyDown and IsControlKeyDown() then
+    if IsControlKeyDown() then
         combo = combo .. "CTRL-"
     end
-    if IsShiftKeyDown and IsShiftKeyDown() then
+    if IsShiftKeyDown() then
         combo = combo .. "SHIFT-"
     end
-    if IsAltKeyDown and IsAltKeyDown() then
+    if IsAltKeyDown() then
         combo = combo .. "ALT-"
     end
     return combo .. key
@@ -130,9 +122,6 @@ end
 --- Returns the formatted text of the currently bound key(s), or nil if unbound.
 --- @return string|nil
 function KeybindManager:GetCurrentBindingText()
-    if not GetBindingKey then
-        return nil
-    end
     local key1, key2 = GetBindingKey(BINDING_ACTION)
     if key1 and key2 then
         return self:FormatKeyCombo(key1) .. ", " .. self:FormatKeyCombo(key2)
@@ -144,7 +133,7 @@ end
 --- @param combo string
 --- @return string|nil conflictingAction
 function KeybindManager:GetConflictingAction(combo)
-    if not GetBindingAction or not combo or combo == "" then
+    if not combo or combo == "" then
         return nil
     end
     local existingAction = GetBindingAction(combo)
@@ -159,10 +148,11 @@ end
 --- @param combo string
 --- @return boolean success, string|nil errorMessage
 function KeybindManager:BindKey(combo)
-    if InCombatLockdown and InCombatLockdown() then
-        return false, "Cannot change keybindings while in combat."
+    if InCombatLockdown() then
+        ns.GameApi:ShowCombatError()
+        return false, nil
     end
-    if not SetBinding or not combo or combo == "" then
+    if not combo or combo == "" then
         return false, "Invalid key combination."
     end
 
@@ -178,9 +168,9 @@ function KeybindManager:BindKey(combo)
     SetBinding(combo, BINDING_ACTION)
     saveActiveBindingSet()
 
-    if conflict and _G.JournalBase then
+    if conflict then
         local readableKey = self:FormatKeyCombo(combo) or combo
-        _G.JournalBase:Print(readableKey .. " bound to Adventure Journal (rebound from '" .. conflict .. "').")
+        ns.Core:Print(readableKey .. " bound to Adventure Journal (rebound from '" .. conflict .. "').")
     end
 
     return true, nil
@@ -189,8 +179,9 @@ end
 --- Clears all keybindings assigned to the Journal toggle action.
 --- @return boolean success, string|nil errorMessage
 function KeybindManager:ClearBindings()
-    if InCombatLockdown and InCombatLockdown() then
-        return false, "Cannot clear keybindings while in combat."
+    if InCombatLockdown() then
+        ns.GameApi:ShowCombatError()
+        return false, nil
     end
     unbindAllCurrentKeys()
     saveActiveBindingSet()
@@ -198,7 +189,7 @@ function KeybindManager:ClearBindings()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.KeybindManager = KeybindManager
 

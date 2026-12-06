@@ -10,6 +10,7 @@ local addonName, ns = ...
 -- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
+local pairs = pairs
 local UnitFactionGroup = UnitFactionGroup
 local DataStore = ns.DataStore
 
@@ -35,13 +36,21 @@ local function eachTextOverride(store, key)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Store Text Calls (added to every store)
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
+-- Store Text Calls (added to every store)
 local Store = DataStore.StoreBase.Store
 
 --- Sets texts: key -> { description = { text, from }, hints = { { field, text, from } } }.
 function Store:SetTexts(texts)
     self.texts = texts or {}
+end
+
+--- Adds a further part of the texts (a store's Texts2.lua, ...) to what SetTexts set.
+function Store:AddTexts(part)
+    for key, text in pairs(part) do
+        self.texts[key] = text
+    end
 end
 
 --- Sets hand-kept text overrides, a list like SetOverrides (section 9 format):
@@ -104,3 +113,8 @@ function Store:GetHints(key, field)
     end
     return result
 end
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

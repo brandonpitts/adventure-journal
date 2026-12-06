@@ -27,28 +27,19 @@ local HEADER_STEP = 26     -- header height plus the gap under it
 local CATEGORY_GAP = 6
 local EMPTY_HEIGHT = 60
 
--- The list's categories in order, when the caller gives none
-local DEFAULT_CATEGORIES = {
-    { id = "EQUIPMENT", title = "Equipment" },
-    { id = "RECIPE", title = "Recipes" },
-    { id = "QUEST", title = "Quest Items & Keys" },
-    { id = "COLLECTIBLE", title = "Collectibles" },
-    { id = "MISC", title = "Other" },
-}
-
 local function createHeader(parent)
     local hdr = CreateFrame("Frame", nil, parent)
     hdr:SetHeight(24)
     local title = hdr:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOPLEFT", hdr, "TOPLEFT", 4, -2)
-    title:SetTextColor(1.0, 0.82, 0.20)
+    Styles:TextColor(title, "SECTION_HEADER")
     hdr.title = title
     local line = hdr:CreateTexture(nil, "ARTWORK")
     line:SetHeight(1)
     line:SetPoint("BOTTOMLEFT", hdr, "BOTTOMLEFT", 2, 2)
     line:SetPoint("BOTTOMRIGHT", hdr, "BOTTOMRIGHT", -4, 2)
     line:SetTexture(Styles.ASSETS.WHITE_8X8)
-    line:SetVertexColor(0.68, 0.52, 0.20, 0.40)
+    Styles:Tint(line, "SECTION_LINE")
     return hdr
 end
 
@@ -88,14 +79,12 @@ function LootList:ShowEmpty(text)
     ns.UI.ScrollFrame:UpdateBar(self.scroll, EMPTY_HEIGHT)
 end
 
---- The items of `entries` the list shows: kept by `filter`, grey equipment left out, each with its display name.
+--- The items of `entries` the list shows: kept by `filter`, grey equipment left out.
 local function shownItems(entries, filter)
-    local ItemAccess = ns.Data.ItemAccess
     local items = {}
     for _, entry in ipairs(entries) do
-        local item = ItemAccess:GetItem(entry.itemID)
+        local item = entry.item
         if (not filter or filter(entry, item)) and not (item.category == "EQUIPMENT" and item.quality == 0) then
-            item.displayName = item.name or ItemAccess:FallbackName(item.id)
             item.source = entry.source
             items[#items + 1] = item
         end
@@ -103,10 +92,11 @@ local function shownItems(entries, filter)
     return items
 end
 
---- Draws `entries` (`{ itemID, source }`) by category, then each of `options.sets` (`{ title, entries }`, loot that
---- depends on circumstances) under its own header. `options`: `filter(entry, item)` keeps an entry when true (no
---- filter keeps all); `emptyText` when there are no entries; `noMatchText` when the filter leaves none;
---- `categories`. Afterwards `listedItemIDs` holds every item the list covers, shown or filtered out.
+--- Draws `entries` (`{ itemID, item (its ItemAccess view), source }`) by category, then each of `options.sets`
+--- (`{ title, entries }`, loot that depends on circumstances) under its own header. `options`: `categories` (`{ id,
+--- title }` in order); `itemWords` (ItemRow's type line words); `filter(entry, item)` keeps an entry when true (no
+--- filter keeps all); `emptyText` when there are no entries; `noMatchText` when the filter leaves none.
+--- Afterwards `listedItemIDs` holds every item the list covers, shown or filtered out.
 function LootList:Render(entries, options)
     entries = entries or {}
     local sets = options.sets or {}
@@ -126,7 +116,7 @@ function LootList:Render(entries, options)
 
     -- Sections in order: one per category with items, then one per loot set
     local sections = {}
-    local categories = options.categories or DEFAULT_CATEGORIES
+    local categories = options.categories
     local byCategory = {}
     for _, category in ipairs(categories) do
         byCategory[category.id] = { title = category.title, items = {} }
@@ -153,7 +143,7 @@ function LootList:Render(entries, options)
             for _, item in ipairs(section.items) do
                 rowCount = rowCount + 1
                 local row = acquire(self.rows, rowCount, function() return ns.UI.Blocks.ItemRow:Create(self.child) end)
-                ns.UI.Blocks.ItemRow:Set(row, item, item.category, item.source)
+                ns.UI.Blocks.ItemRow:Set(row, item, item.category, item.source, options.itemWords)
                 row:ClearAllPoints()
                 row:SetPoint("TOPLEFT", self.child, "TOPLEFT", 4, y)
                 row:SetPoint("TOPRIGHT", self.child, "TOPRIGHT", -4, y)

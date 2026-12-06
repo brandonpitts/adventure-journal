@@ -53,8 +53,8 @@
       font-family: Consolas, "Courier New", monospace;
     }
 
-    /* Top Early Development Notice Banner */
-    .early-dev-banner {
+    /* Top Project Notice Banner */
+    .project-notice-banner {
       background: linear-gradient(90deg, #2a1b08 0%, #3d260c 50%, #2a1b08 100%);
       border-bottom: 2px solid var(--border-gold);
       padding: 0.9rem 1.5rem;
@@ -74,18 +74,6 @@
       font-size: 0.94rem;
       color: #f5edd8;
       line-height: 1.5;
-    }
-
-    .banner-badge {
-      background: #c69b3a;
-      color: #0c0d10;
-      font-weight: 800;
-      font-size: 0.72rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 0.2rem 0.55rem;
-      border-radius: 4px;
-      flex-shrink: 0;
     }
 
     .banner-text strong {
@@ -944,14 +932,12 @@
 
 <body>
 
-  <!-- Top Early Development Notice Banner -->
-  <aside class="early-dev-banner" aria-label="Development Notice">
+  <!-- Top Project Notice Banner -->
+  <aside class="project-notice-banner" aria-label="Project Notice">
     <div class="banner-inner">
-      <span class="banner-badge">Early Development</span>
       <span class="banner-text">Adventure Journal is an independent project created for personal, close friend, and
         friend-of-friend use. Anyone is welcome to use it with that understanding! Report any issues to <strong>Brandon
           (Endoria)</strong>.</span>
-      <span class="banner-badge">Early Development</span>
     </div>
   </aside>
 
@@ -1567,9 +1553,9 @@
                 <p>Connects entrance portal markers directly to instance encounter books and level-bracket metadata.</p>
               </div>
               <div class="arch-node">
-                <div class="arch-node-title">Planned Raid &amp; Quest Modules</div>
-                <p>Attach new domain source tables (<code>Drops_Raids.lua</code>, <code>Rewards_Quests.lua</code>) that
-                  reference the same master item store with zero schema changes.</p>
+                <div class="arch-node-title">Raids &amp; Collectibles Modules</div>
+                <p>Read the same master item store: raid loot, and the collectibles that quests, drops, vendors and
+                  Blizzard Shop packs give.</p>
               </div>
             </div>
           </div>

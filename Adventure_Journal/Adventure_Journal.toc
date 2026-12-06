@@ -1,32 +1,37 @@
 ## Interface: 16001
 ## Title: Adventure Journal
-## Notes: Complete in-game adventure guide, dungeon and raid reference for WoW Forever.
+## Notes: In-game adventure guide for WoW Forever: dungeons, raids, their quests and loot, collectibles, and more.
 ## Author: Brand
-## Version: 0.13.0
+## Version: 1.0.0
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## SavedVariables: JournalBaseDB
-## AddonCompartmentFunc: AdventureJournal_OnAddonCompartmentClick
-## AddonCompartmentFuncOnEnter: AdventureJournal_OnAddonCompartmentEnter
-## AddonCompartmentFuncOnLeave: AdventureJournal_OnAddonCompartmentLeave
 
 # Core Framework
 Core\Constants.lua
+Core\GameApi.lua
+Core\GameApiReputation.lua
+Core\GameApiCollections.lua
 Core\Settings.lua
+Core\SettingsMigrations.lua
 Core\Search.lua
 Core\LevelColors.lua
-Core\GameApi.lua
 Core\Templates\Registry.lua
 Core\Templates\Resolver.lua
 Core\Templates\Base.lua
-Core\Templates\QuestGroup.lua
+Core\Templates\Quest.lua
 Core\Templates\Instance.lua
+Core\Templates\Legendary.lua
 Core\KeybindManager.lua
 Core\ModuleRegistry.lua
-Core\HolidayManager.lua
+Core\ModuleLoading.lua
+Core\ModuleActivation.lua
+Core\Links.lua
 Core\UI\ScrollFrame.lua
 Core\UI\Styles.lua
+Core\UI\StylesAssets.lua
 Core\UI\Blocks\Divider.lua
 Core\UI\Blocks\InstanceArt.lua
+Core\UI\Blocks\AtlasArt.lua
 Core\UI\Blocks\Medallion.lua
 Core\UI\Blocks\SlabButton.lua
 Core\UI\Blocks\LevelTag.lua
@@ -38,10 +43,11 @@ Core\UI\Blocks\MapPinButton.lua
 Core\UI\Blocks\QuestLogButton.lua
 Core\UI\Blocks\QuestlineBanner.lua
 Core\UI\Blocks\RewardGrid.lua
+Core\UI\Blocks\DetailHeader.lua
 Core\UI\Blocks\QuestSections.lua
 Core\UI\Blocks\QuestDetail.lua
 Core\UI\Blocks\Questline.lua
-Core\UI\Blocks\QuestList.lua
+Core\UI\Blocks\QuestButtonList.lua
 Core\UI\Blocks\EncounterList.lua
 Core\UI\Blocks\EncounterDetail.lua
 Core\UI\Blocks\OverviewPane.lua
@@ -49,9 +55,10 @@ Core\UI\Blocks\WingList.lua
 Core\UI\Blocks\SideTabs.lua
 Core\UI\Blocks\BookLayout.lua
 Core\UI\Blocks\PageHeader.lua
+Core\UI\Blocks\ListGroupHeader.lua
 Core\UI\Blocks\CardList.lua
-Core\UI\BookNavigator.lua
-Core\UI\BookNavigatorMenus.lua
+Core\UI\InstanceNavigator.lua
+Core\UI\InstanceNavigatorMenus.lua
 Core\UI\SettingsSections.lua
 Core\UI\BreadcrumbStepArt.lua
 Core\UI\BreadcrumbBar.lua
@@ -59,11 +66,21 @@ Core\UI\HeaderBar.lua
 Core\UI\TabBar.lua
 Core\UI\WindowBackground.lua
 Core\UI\MainFrame.lua
+Core\UI\MainFrameLayout.lua
+Core\UI\MainFrameStates.lua
 Core\UI\MinimapButton.lua
 Core\UI\KeybindButton.lua
 Core\UI\SettingsPanel.lua
+Core\UI\SettingsRows.lua
+Core\UI\SettingsDropdownRows.lua
+Core\UI\SettingsGeneral.lua
+Core\UI\SettingsModules.lua
+Core\UI\SettingsDungeons.lua
 Core\UI\SettingsRaids.lua
+Core\UI\SettingsCollectibles.lua
 Core\UI\SettingsFavorites.lua
+Core\UI\SettingsQuests.lua
+Core\UI\SettingsMapIcons.lua
 Core\Core.lua
 
 # Modules: Utility - DataStore (loads before every journal module)
@@ -78,6 +95,8 @@ Modules\Utility_DataStore\Core\StoreDisplay.lua
 Modules\Utility_DataStore\Tags\TagRegistry.lua
 Modules\Utility_DataStore\Stores\ItemStore\Schema.lua
 Modules\Utility_DataStore\Stores\ItemStore\Data.lua
+Modules\Utility_DataStore\Stores\ItemStore\Data2.lua
+Modules\Utility_DataStore\Stores\ItemStore\Data3.lua
 Modules\Utility_DataStore\Stores\ItemStore\Overrides.lua
 Modules\Utility_DataStore\Stores\ItemStore\Texts.lua
 Modules\Utility_DataStore\Stores\ItemStore\TextOverrides.lua
@@ -97,15 +116,22 @@ Modules\Utility_DataStore\Stores\EncounterStore\TextOverrides.lua
 Modules\Utility_DataStore\Stores\EncounterStore\DisplayOverrides.lua
 Modules\Utility_DataStore\Stores\NpcStore\Schema.lua
 Modules\Utility_DataStore\Stores\NpcStore\Data.lua
+Modules\Utility_DataStore\Stores\NpcStore\Data2.lua
+Modules\Utility_DataStore\Stores\NpcStore\Data3.lua
 Modules\Utility_DataStore\Stores\NpcStore\Overrides.lua
 Modules\Utility_DataStore\Stores\NpcStore\Texts.lua
 Modules\Utility_DataStore\Stores\NpcStore\TextOverrides.lua
 Modules\Utility_DataStore\Stores\QuestStore\Schema.lua
 Modules\Utility_DataStore\Stores\QuestStore\Data.lua
+Modules\Utility_DataStore\Stores\QuestStore\Data2.lua
+Modules\Utility_DataStore\Stores\QuestStore\Data3.lua
+Modules\Utility_DataStore\Stores\QuestStore\Data4.lua
 Modules\Utility_DataStore\Stores\QuestStore\Overrides.lua
 Modules\Utility_DataStore\Stores\QuestStore\Texts.lua
+Modules\Utility_DataStore\Stores\QuestStore\Texts2.lua
 Modules\Utility_DataStore\Stores\QuestStore\TextOverrides.lua
 Modules\Utility_DataStore\Stores\QuestStore\DisplayOverrides.lua
+Modules\Utility_DataStore\Stores\QuestStore\QuestTags.lua
 Modules\Utility_DataStore\Stores\FixtureStore\Schema.lua
 Modules\Utility_DataStore\Stores\FixtureStore\Data.lua
 Modules\Utility_DataStore\Stores\FixtureStore\Overrides.lua
@@ -116,6 +142,11 @@ Modules\Utility_DataStore\Stores\ZoneStore\Data.lua
 Modules\Utility_DataStore\Stores\ZoneStore\Overrides.lua
 Modules\Utility_DataStore\Stores\ZoneStore\Texts.lua
 Modules\Utility_DataStore\Stores\ZoneStore\TextOverrides.lua
+Modules\Utility_DataStore\Stores\RaceStore\Schema.lua
+Modules\Utility_DataStore\Stores\RaceStore\Data.lua
+Modules\Utility_DataStore\Stores\RaceStore\Overrides.lua
+Modules\Utility_DataStore\Stores\RaceStore\Texts.lua
+Modules\Utility_DataStore\Stores\RaceStore\TextOverrides.lua
 Modules\Utility_DataStore\Stores\AreaStore\Schema.lua
 Modules\Utility_DataStore\Stores\AreaStore\Data.lua
 Modules\Utility_DataStore\Stores\AreaStore\Overrides.lua
@@ -140,25 +171,46 @@ Modules\Utility_DataStore\Tags\TagDefinitions.lua
 Modules\Utility_DataStore\Core.lua
 
 # Core: data feeds (load after the DataStore, before every journal module)
+Core\Data\StoreAccess.lua
 Core\Data\InstanceAccess.lua
+Core\Data\InstanceEncounters.lua
 Core\Data\InstanceLocations.lua
 Core\Data\InstanceSearch.lua
 Core\Data\QuestAccess.lua
+Core\Data\QuestInstances.lua
+Core\Data\QuestFolding.lua
 Core\Data\ItemAccess.lua
+Core\Data\MapAccess.lua
+Core\Data\CollectibleOwned.lua
+Core\Data\CollectibleCatalog.lua
+Core\Data\CollectibleAccess.lua
+Core\Data\CollectibleSources.lua
+Core\Data\CollectibleSearch.lua
 
 # Core: instance pages (use the data feeds as they load)
 Core\UI\InstanceFavorites.lua
 Core\UI\InstanceTooltip.lua
 Core\UI\InstanceListOrder.lua
 Core\UI\InstanceList.lua
-Core\UI\QuestGroup\QuestGroup.lua
-Core\UI\QuestGroup\QuestPage.lua
+Core\UI\QuestPages\QuestPages.lua
+Core\UI\QuestPages\QuestPage.lua
 Core\UI\InstanceBook\InstanceBook.lua
 Core\UI\InstanceBook\Tabs.lua
 Core\UI\InstanceBook\LeftPage.lua
 Core\UI\InstanceBook\RightPage.lua
 Core\UI\InstanceBook\Updates.lua
+Core\UI\TabModule.lua
 Core\UI\InstanceModule.lua
+
+# Core: the Collectibles tab's pages
+Core\UI\Collectibles\CollectiblesList.lua
+Core\UI\Collectibles\CollectiblePages.lua
+Core\UI\Collectibles\CollectiblesBook.lua
+Core\UI\Collectibles\CollectiblesBookUpdates.lua
+Core\UI\Collectibles\CollectiblesSections.lua
+Core\UI\Collectibles\CollectiblesOverview.lua
+Core\UI\Collectibles\CollectiblesNavigator.lua
+Core\UI\Collectibles\CollectiblesModule.lua
 
 # Modules: Dungeons
 Modules\Journal_Dungeons\Constants.lua
@@ -166,19 +218,24 @@ Modules\Journal_Dungeons\Template.lua
 Modules\Journal_Dungeons\UI\MainView.lua
 Modules\Journal_Dungeons\Core.lua
 
+# Modules: Raids
 Modules\Journal_Raids\Constants.lua
 Modules\Journal_Raids\Template.lua
 Modules\Journal_Raids\UI\MainView.lua
 Modules\Journal_Raids\Core.lua
 
-Modules\Journal_Quests\Constants.lua
-Modules\Journal_Quests\UI\MainView.lua
-Modules\Journal_Quests\Core.lua
+# Modules: Collectibles
+Modules\Journal_Collectibles\Constants.lua
+Modules\Journal_Collectibles\Template.lua
+Modules\Journal_Collectibles\TemplateCheck.lua
+Modules\Journal_Collectibles\UI\MainView.lua
+Modules\Journal_Collectibles\Core.lua
 
 # Modules: Utility - Map Icons
 Modules\Utility_MapIcons\Constants.lua
-Modules\Utility_MapIcons\Data\MapAccess.lua
 Modules\Utility_MapIcons\UI\MapPinProvider.lua
+Modules\Utility_MapIcons\UI\MapPinFrames.lua
+Modules\Utility_MapIcons\UI\MapPinTooltip.lua
 Modules\Utility_MapIcons\UI\AreaLabelProvider.lua
 Modules\Utility_MapIcons\Core.lua
 

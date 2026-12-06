@@ -2,7 +2,8 @@
 -- Adventure Journal - Core/UI/Blocks/Medallion.lua
 -- The circular medallion: an icon, portrait or piece of art masked to a
 -- circle, inside a ring cut from the Journal window's own portrait corner, with
--- a hover glow and an optional classification dragon (elite or rare).
+-- a hover glow and an optional classification dragon (elite or rare, asked
+-- for by name with SetDragon, or from an encounter with SetClassification).
 -- ============================================================================
 local addonName, ns = ...
 
@@ -10,7 +11,6 @@ local addonName, ns = ...
 -- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
-local pcall = pcall
 local CreateFrame = CreateFrame
 
 -- ----------------------------------------------------------------------------
@@ -19,8 +19,7 @@ local CreateFrame = CreateFrame
 local Styles = ns.UI.Styles
 local GameApi = ns.GameApi
 local QUADS = { "TL", "TR", "BL", "BR" }
-local ELITE_ATLAS = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold"
-local RARE_ATLAS = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Silver"
+local DRAGON_ATLAS = { elite = Styles.ASSETS.ELITE_DRAGON_ATLAS, rare = Styles.ASSETS.RARE_DRAGON_ATLAS }
 
 local function addCircleMask(medallion, texture)
     local mask = medallion:CreateMaskTexture()
@@ -51,7 +50,7 @@ local function applyRing(quads, atlas, file, uL, uR, vT, vB, fX, fY)
     local vMid = vT + fY * (vB - vT)
     for _, key in ipairs(QUADS) do
         if atlas and atlas ~= "" then
-            pcall(quads[key].SetAtlas, quads[key], atlas, false)
+            quads[key]:SetAtlas(atlas, false)
         elseif file then
             quads[key]:SetTexture(file)
         end
@@ -188,35 +187,34 @@ function Medallion:SetInstanceArt(medallion, instance)
     end
 end
 
---- Shows the classification dragon: gold for bosses, silver for rares, none for minor encounters and Zone Drops.
---- @param boss table|nil an encounter view; nil hides the dragon
-function Medallion:SetClassification(medallion, boss)
+--- Shows a classification dragon around the medallion: `dragon` "elite" (gold) or "rare" (silver), nil for none.
+--- A dragon whose atlas the client lacks isn't drawn.
+--- @param dragon string|nil
+function Medallion:SetDragon(medallion, dragon)
     local tex = medallion.dragon
-    if not boss or boss.isMinor or boss.isZone then
+    local atlas = DRAGON_ATLAS[dragon]
+    -- Mirrored so the dragon curls along the portrait's left and top
+    local info = atlas and ns.UI.Blocks.AtlasArt:Crop(tex, atlas, 0, true)
+    if not info then
         tex:Hide()
         return
     end
-    local isRare = boss.rare and not boss.isChallenge
-    local atlas = isRare and RARE_ATLAS or ELITE_ATLAS
     local scale = medallion.iconSize / 60
     local frame = medallion.dragonFrame
-    -- Kept as found until the Phase 4c art pass: the rare atlas is missing on Forever, so rares take the
-    -- SetAtlas path below.
-    local info, file = GameApi:GetAtlasInfo(atlas)
-    if info then
-        tex:SetTexture(file)
-        -- Mirrored so the dragon curls along the portrait's left and top
-        tex:SetTexCoord(info.rightTexCoord, info.leftTexCoord, info.topTexCoord, info.bottomTexCoord)
-        frame:SetSize((info.width or 82) * scale, (info.height or 72) * scale)
-    elseif pcall(tex.SetAtlas, tex, atlas, false) then
-        pcall(tex.SetTexCoord, tex, 1, 0, 0, 1)
-        frame:SetSize(82 * scale, 72 * scale)
-    else
-        return
-    end
+    frame:SetSize(info.width * scale, info.height * scale)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", medallion, "CENTER", -2 * scale, 1 * scale)
     tex:Show()
+end
+
+--- Shows an encounter's dragon: elite for bosses, rare for rares, none for minor encounters and Zone Drops.
+--- @param boss table|nil an encounter view; nil hides the dragon
+function Medallion:SetClassification(medallion, boss)
+    if not boss or boss.isMinor or boss.isZone then
+        self:SetDragon(medallion, nil)
+        return
+    end
+    self:SetDragon(medallion, (boss.rare and not boss.isChallenge) and "rare" or "elite")
 end
 
 -- ----------------------------------------------------------------------------

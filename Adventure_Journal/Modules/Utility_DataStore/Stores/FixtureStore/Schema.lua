@@ -18,8 +18,14 @@ local addonName, ns = ...
 local DataStore = ns.DataStore
 
 -- ----------------------------------------------------------------------------
--- 2. Store Definition
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
+-- Store Definition
 DataStore.StoreBase:New({
     name = "FixtureStore",
     kind = "Fixture",
@@ -27,6 +33,14 @@ DataStore.StoreBase:New({
         icon       = { type = "string", comment = "Our chosen icon." },
         spawns     = { type = "table",  list = true, comment = "Where it is: { { uiMapID, x, y } }, 0-1 coordinates." },
         instanceID = { type = "number", links = "InstanceStore", comment = "For fixtures inside an instance." },
-        regionKey  = { type = "string", links = "LocationStore", comment = "Reserved (instance maps): landmark region." },
+        itemIDs    = { type = "table",  list = true, links = "ItemStore",
+            comment = "What it holds (quest items and other loot)." },
+        regionKey  = { type = "string", links = "LocationStore",
+            comment = "Reserved (instance maps): landmark region." },
     },
 })
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

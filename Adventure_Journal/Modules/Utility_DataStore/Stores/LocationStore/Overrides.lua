@@ -29,4 +29,8 @@ ns.DataStore.LocationStore:SetOverrides({
       value = { label = "The Barrow Deeps", verified = false, source = "manual", kind = "entrance",
           instanceID = "barrow_deeps", areaID = 16554, order = 3 },
       note = "Blizzard's raid overview: entrances through Mount Hyjal, Winterspring and Blackmaw Hold." },
+    { key = "the_drowned_city_entrance", field = "uiMapID", value = 1434, type = "correction",
+      note = "In Stranglethorn Vale (its areaID, 33), not Loch Modan (seen in game)." },
+    { key = "the_drowned_city_entrance", field = "x", value = 0.215, type = "correction",
+      note = "Entrance at 21.5, 27.8 in Stranglethorn Vale (seen in game)." },
 })

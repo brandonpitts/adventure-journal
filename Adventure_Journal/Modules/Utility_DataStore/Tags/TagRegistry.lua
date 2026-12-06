@@ -108,7 +108,7 @@ local function parseQuery(query)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local TagRegistry = {}
 
@@ -159,8 +159,7 @@ end
 function TagRegistry:Search(query, storeName)
     local results = {}
     local store = DataStore[storeName]
-    local settings = ns.Settings
-    if not (store and DataStore:IsEnabled() and settings and settings:IsAdvancedSearchEnabled()) then
+    if not (store and DataStore:IsEnabled() and ns.Settings:Get("general", "enableAdvancedSearch") == true) then
         return results
     end
     local storeIndex = index[storeName]
@@ -234,6 +233,6 @@ function TagRegistry:Reset()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 DataStore.TagRegistry = TagRegistry

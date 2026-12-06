@@ -1,32 +1,32 @@
 -- ============================================================================
 -- Adventure Journal - Core/Constants.lua
--- Single source of truth for dimensions, asset paths, sound kits, and defaults.
+-- The addon's name, version and keybinding, the window's dimensions, and the
+-- saved settings' defaults. Colors are in Core/UI/Styles.lua, art and sounds
+-- in Core/UI/StylesAssets.lua.
 -- ============================================================================
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
-local SOUNDKIT = SOUNDKIT
+-- (None required)
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
--- (None required for static constants)
+-- (None required)
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local Constants = {
     ADDON_NAME = addonName,
     TITLE = "Adventure Journal",
-    VERSION = "0.13.0",
+    VERSION = "1.0.0",
     AUTHOR = "Brandon (Endoria)",
 
     BINDING_HEADER = "JOURNALBASE",
     BINDING_ACTION = "JOURNALBASE_TOGGLE",
-
-    CHAT_PREFIX = "|cffd9b34c[Adventure Journal]|r ",
 
     -- Exact rectangular EncounterJournal dimensions (800 x 496, ~1.61:1 ratio)
     WINDOW = {
@@ -68,37 +68,17 @@ local Constants = {
         KEYBIND_BUTTON_HEIGHT = 24,
     },
 
-    ASSETS = {
-        JOURNAL_PORTRAIT = "Interface\\EncounterJournal\\UI-EJ-PortraitIcon",
-        FALLBACK_ICON = "Interface\\Icons\\INV_Misc_Book_09",
-        GEAR_ICON = "Interface\\Buttons\\UI-OptionsButton",
-        PARCHMENT_ATLAS = "Spellbook-Page-1",
-        PARCHMENT_FALLBACK = "Interface\\Spellbook\\Spellbook-Page-1",
-        BUTTON_HIGHLIGHT = "Interface\\Buttons\\UI-Common-MouseHilight",
-        MINIMAP_BG = "Interface\\Minimap\\UI-Minimap-Background",
-        MINIMAP_BORDER = "Interface\\Minimap\\MiniMap-TrackingBorder",
-        MINIMAP_HIGHLIGHT = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight",
-        WHITE_8X8 = "Interface\\Buttons\\WHITE8X8",
-        TOOLTIP_BORDER = "Interface\\Tooltips\\UI-Tooltip-Border",
-        NAV_CHEVRON_ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow",
-    },
-
-    SOUNDS = {
-        OPEN = (SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN) or 839,
-        CLOSE = (SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_CLOSE) or 840,
-        TAB = (SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB) or 841,
-        CHECKBOX_ON = (SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) or 856,
-        CHECKBOX_OFF = (SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF) or 857,
-        CLICK = (SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION) or 852,
-    },
-
+    -- The saved settings' defaults, by namespace: `Settings:Get(namespace, key)` falls back to these. The same idea
+    -- has the same key in every namespace (Dungeons and Raids share their keys; the template's `settings` names the
+    -- namespace). Renaming or removing a saved key needs a step in SettingsMigrations.lua.
     DB_DEFAULTS = {
-        schemaVersion = 11,
-        showInAddonCompartment = false,
-        enableAdvancedSearch = false,
+        schemaVersion = 15,
+        general = {
+            showInAddonCompartment = false,
+            enableAdvancedSearch = false,
+        },
         minimap = {
             show = true,
-            hide = false,
             angle = 225,
         },
         window = {
@@ -110,33 +90,44 @@ local Constants = {
         },
         disabledModules = {},
         dungeons = {
+            listSort = "level",
+            listLayout = "four",
+            showFavoritesGroup = true,
+            -- Favorite dungeons, account-wide: instance key -> true (right-click a card on the Dungeons tab list)
+            favorites = {},
             showBossLevel = true,
             showBossDifficultyColor = true,
             showMinorMonsters = true,
-            showEventBosses = "holiday",
-            showDungeonSetChallenges = false,
+            showChallenges = false,
             showIncompleteBosses = false,
-            worldMapDungeonIcons = "min_level",
-            dungeonListSort = "level",
-            dungeonListLayout = "four",
-            showFavoritesSection = true,
-            -- Favorite dungeons, account-wide: instance key -> true (right-click a card on the Dungeons tab list)
-            favoriteDungeons = {},
-            showBothFactionData = false,
-            showAllClassQuests = false,
+            showOtherFactions = false,
+            showOtherClasses = false,
+            showOtherRaces = false,
         },
         raids = {
+            listSort = "sizeAsc",
+            listLayout = "four",
+            groupByTier = true,
+            showFavoritesGroup = true,
+            -- Favorite raids, account-wide: instance key -> true (right-click a card on the Raids tab list)
+            favorites = {},
+            -- No Settings row: the raid list and boss lists always show levels
             showBossLevel = true,
+            -- No Settings row: raid levels are always colored by difficulty
             showBossDifficultyColor = true,
+            -- No Settings row: raid boss lists always show minor encounters
             showMinorMonsters = true,
-            showEventBosses = "holiday",
+            -- No Settings row: raid boss lists never show a challenge section
             showChallenges = false,
-            worldMapRaidIcons = "min_level",
-            raidListSort = "sizeAsc",
-            raidListLayout = "four",
-            groupRaidsByTier = true,
-            showBothFactionData = false,
-            showAllClassQuests = false,
+            -- No Settings row: raid boss lists always show encounters known only by name
+            showIncompleteBosses = true,
+            showOtherFactions = false,
+            showOtherClasses = false,
+            showOtherRaces = false,
+        },
+        collectibles = {
+            listLayout = "four",
+            showOtherFactions = false,
         },
         map_icons = {
             showZoneLevels = true,
@@ -144,14 +135,15 @@ local Constants = {
             showFlightPaths = true,
             useFactionColorsForFlightPaths = true,
             showEnemyFactionFlightPaths = false,
-            worldMapDungeonIcons = "min_level",
-            worldMapRaidIcons = "disabled",
+            -- When dungeon and raid entrances show on the world map, and their books' Show on Map button
+            dungeonIcons = "min_level",
+            raidIcons = "min_level",
         },
     },
 }
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.Constants = Constants
 ns.UI = ns.UI or {}

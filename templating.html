@@ -53,8 +53,8 @@
       font-family: Consolas, "Courier New", monospace;
     }
 
-    /* Top Early Development Notice Banner */
-    .early-dev-banner {
+    /* Top Project Notice Banner */
+    .project-notice-banner {
       background: linear-gradient(90deg, #2a1b08 0%, #3d260c 50%, #2a1b08 100%);
       border-bottom: 2px solid var(--border-gold);
       padding: 0.9rem 1.5rem;
@@ -74,18 +74,6 @@
       font-size: 0.94rem;
       color: #f5edd8;
       line-height: 1.5;
-    }
-
-    .banner-badge {
-      background: #c69b3a;
-      color: #0c0d10;
-      font-weight: 800;
-      font-size: 0.72rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 0.2rem 0.55rem;
-      border-radius: 4px;
-      flex-shrink: 0;
     }
 
     .banner-text strong {
@@ -750,14 +738,12 @@
 
 <body>
 
-  <!-- Top Early Development Notice Banner -->
-  <aside class="early-dev-banner" aria-label="Development Notice">
+  <!-- Top Project Notice Banner -->
+  <aside class="project-notice-banner" aria-label="Project Notice">
     <div class="banner-inner">
-      <span class="banner-badge">Early Development</span>
       <span class="banner-text">Adventure Journal is an independent project created for personal, close friend, and
         friend-of-friend use. Anyone is welcome to use it with that understanding! Report any issues to <strong>Brandon
           (Endoria)</strong>.</span>
-      <span class="banner-badge">Early Development</span>
     </div>
   </aside>
 
@@ -1138,7 +1124,8 @@
         <div class="card-tag">Made Possible</div>
         <h3>New Tabs From Templates</h3>
         <ul class="plain-list">
-          <li><strong>A Quests tab</strong> can reuse the quest template every dungeon and raid already uses.</li>
+          <li><strong>The Collectibles tab</strong> reuses the quest template every dungeon and raid already uses
+            for the quests that give its collectibles.</li>
           <li><strong>Professions</strong> is a list with details, the same shape as the dungeon book, so it starts
             from the shared blocks.</li>
           <li><strong>Special quest pages</strong>, like a legendary weapon's questline, can get a page of their own

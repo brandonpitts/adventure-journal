@@ -22,7 +22,7 @@ local stores = {}
 local isShutDown = false
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 
 --- Adds a store and exposes it as DataStore[store.name].
@@ -52,13 +52,12 @@ function DataStore:Shutdown()
     for _, store in ipairs(stores) do
         store:Reset()
     end
-    if self.Indexes then
-        self.Indexes:Reset()
-    end
-    if self.Live then
-        self.Live:Reset()
-    end
-    if self.TagRegistry then
-        self.TagRegistry:Reset()
-    end
+    self.Indexes:Reset()
+    self.Live:Reset()
+    self.TagRegistry:Reset()
 end
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

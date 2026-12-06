@@ -4,9 +4,15 @@
 -- FixtureStore, ItemStore). Source and Turn-In come from links: the giver's
 -- name, hint or zone, whether it is inside an instance, and its map point.
 -- Player state is read live. Missing values stay nil; templates show them.
---   quest view: id, name, level, questLevel, reqLevel, faction, classOnly (first of classes), classes, baseXP, objective,
---               pickup, giver, turnin, turninGiver, rewardItems, rewardChoice, isQuestline
---   giver:      kind ("npc" | "fixture" | "item"), key, name, where, inside, point
+--   quest view: id, name, questLevel, requiredLevel, faction, classes, races,
+--               xp, objective, questline (the questline's name, on its goal), instanceKey (its first wing or
+--               instance), reputation (QuestStore's requiresReputation: { { factionID, min, max } }),
+--               pickup, giver, turnin, turninGiver, rewardItemIDs, rewardChoice, rewardSpellIDs, isQuestline
+--   pickup, turnin: the parts the page words, { name, where, droppedBy } (any nil), or nil with nothing known
+--   giver:      kind ("npc" | "fixture" | "item"), key, name, where, droppedBy (an item's), inside,
+--               instanceName (the instance it's inside, when on record), point
+-- QuestInstances.lua adds a dungeon's or raid's quests; QuestFolding.lua folds
+-- a quest's copies.
 -- ============================================================================
 local addonName, ns = ...
 
@@ -15,12 +21,8 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
 local pairs = pairs
-local select = select
-local sort = table.sort
+local strfind = string.find
 local strupper = string.upper
-local C_Item = C_Item
-local UnitFactionGroup = UnitFactionGroup
-local UnitClass = UnitClass
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
@@ -28,39 +30,39 @@ local UnitClass = UnitClass
 -- Session cache: questID -> view
 local questCache = {}
 
--- A store, or nil when the DataStore is off; every public call checks first
----@return any
-local function store(name)
-    local DataStore = ns.DataStore
-    return DataStore and DataStore:IsEnabled() and DataStore[name] or nil
-end
+-- Stores come through StoreAccess, nil while the DataStore is off; every public call checks first
+local StoreAccess = ns.Data.StoreAccess
 
--- The first map point of an NPC or fixture record: { mapID, x, y, label, targetName }
+-- The first map point of an NPC or fixture record: { mapID, x, y, label }
 local function spawnPoint(record, label)
-    local spawn = record and record.spawns and record.spawns[1]
-    if spawn then
-        return { mapID = spawn.uiMapID, x = spawn.x, y = spawn.y, label = label, targetName = label }
-    end
+    return ns.Data.MapAccess:PointAt(record and record.spawns and record.spawns[1], label)
 end
 
 -- Where a giver stands: its first hint, else the zone of its first spawn
 local function whereText(storeName, key)
-    local giverStore = store(storeName)
+    local giverStore = StoreAccess:Get(storeName)
     local hint = giverStore:GetHints(key, "spawns")[1]
     if hint then
         return hint.text
     end
     local record = giverStore:Get(key)
     local spawn = record and record.spawns and record.spawns[1]
-    return spawn and store("ZoneStore"):GetLabel(spawn.uiMapID)
+    return spawn and StoreAccess:Get("ZoneStore"):GetLabel(spawn.uiMapID)
+end
+
+-- The name of the instance a record (an NPC, fixture or encounter) is inside, or nil
+local function instanceNameOf(record)
+    local instanceID = record and record.instanceID
+    return instanceID and StoreAccess:Get("InstanceStore"):GetLabel(instanceID)
 end
 
 -- An NPC or fixture giver: inside an instance when its record names one
 local function standingGiver(kind, storeName, key)
-    local record = store(storeName):Get(key)
-    local name = store(storeName):GetLabel(key)
+    local record = StoreAccess:Get(storeName):Get(key)
+    local name = StoreAccess:Get(storeName):GetLabel(key)
     return { kind = kind, key = key, name = name, where = whereText(storeName, key),
-        inside = record ~= nil and record.instanceID ~= nil, point = spawnPoint(record, name) }
+        inside = record ~= nil and record.instanceID ~= nil, instanceName = instanceNameOf(record),
+        point = spawnPoint(record, name) }
 end
 
 -- Describes one startedBy / endedBy entry (see the giver shape above)
@@ -70,36 +72,47 @@ local function describe(entry)
     elseif entry.fixtureID then
         return standingGiver("fixture", "FixtureStore", entry.fixtureID)
     elseif entry.itemID then
-        local items = store("ItemStore")
+        local items = StoreAccess:Get("ItemStore")
         local source = items:GetObtainedFrom(entry.itemID)[1]
-        local where = source and source.kind == "encounter"
-            and ("dropped by " .. store("EncounterStore"):GetLabel(source.key)) or nil
-        return { kind = "item", key = entry.itemID, name = items:GetLabel(entry.itemID), where = where,
-            inside = true, icon = C_Item.GetItemIconByID(entry.itemID) }
+        local dropper = source
+            and ((source.kind == "encounter" and "EncounterStore") or (source.kind == "npc" and "NpcStore"))
+        return { kind = "item", key = entry.itemID, name = items:GetLabel(entry.itemID),
+            droppedBy = dropper and StoreAccess:Get(dropper):GetLabel(source.key) or nil,
+            inside = true, instanceName = dropper and instanceNameOf(StoreAccess:Get(dropper):Get(source.key)),
+            icon = ns.GameApi:GetItemIcon(entry.itemID) }
     end
 end
 
--- "Name, where" for a quest field, and its giver; the quest's own hint when nothing is linked
-local function sentence(questID, field)
-    local quests = store("QuestStore")
+-- A quest field's parts for the page to word (`{ name, where, droppedBy }`, any nil), and its giver; the quest's
+-- own hint as `where` when nothing is linked; nil when there is neither
+local function giverParts(questID, field)
+    local quests = StoreAccess:Get("QuestStore")
     local record = quests:Get(questID)
     local giver = record[field] and record[field][1] and describe(record[field][1])
     local hint = quests:GetHints(questID, field)[1]
     if not giver then
-        return hint and hint.text or nil, nil
+        return hint and { where = hint.text } or nil, nil
     end
-    local where = (giver.kind == "item" and hint and hint.text) or giver.where
-    return where and (giver.name .. ", " .. where) or giver.name, giver
+    if giver.kind == "item" then
+        return { name = giver.name, where = hint and hint.text, droppedBy = not hint and giver.droppedBy or nil }, giver
+    end
+    return { name = giver.name, where = giver.where }, giver
+end
+
+-- Whether a quest is in the game: the client titles unfinished quests "<NYI>" (not yet implemented)
+local function implemented(quests, questID)
+    local label = quests:GetLabel(questID)
+    return not (label and strfind(label, "<NYI>", 1, true))
 end
 
 -- Every quest `questID` requires, directly or through its prerequisites, earliest first
 local function prerequisites(questID)
-    local quests = store("QuestStore")
+    local quests = StoreAccess:Get("QuestStore")
     local order, seen = {}, {}
     local function walk(id)
         for _, requirement in ipairs(quests:Get(id).requires or {}) do
             local required = requirement.questID
-            if required and not seen[required] and quests:Get(required) then
+            if required and not seen[required] and quests:Get(required) and implemented(quests, required) then
                 seen[required] = true
                 walk(required)
                 order[#order + 1] = required
@@ -111,7 +124,7 @@ local function prerequisites(questID)
 end
 
 local function buildQuest(questID)
-    local quests = store("QuestStore")
+    local quests = StoreAccess:Get("QuestStore")
     local record = quests:Get(questID)
     if not record then
         return nil
@@ -122,138 +135,78 @@ local function buildQuest(questID)
     end
     local view = {
         id = questID, name = quests:GetLabel(questID),
-        questLevel = record.questLevel, level = record.questLevel, reqLevel = record.requiredLevel,
-        faction = record.faction or "Both", classOnly = record.classes and record.classes[1], classes = record.classes,
-        baseXP = record.xp, objective = quests:GetText(questID, "objective"),
-        rewardItems = record.rewardItemIDs, rewardChoice = record.rewardChoice, isQuestline = isQuestline,
+        questLevel = record.questLevel, requiredLevel = record.requiredLevel,
+        faction = record.faction or "Both", classes = record.classes,
+        races = record.races, xp = record.xp, objective = quests:GetText(questID, "objective"),
+        rewardItemIDs = record.rewardItemIDs, rewardChoice = record.rewardChoice,
+        rewardSpellIDs = record.rewardSpellIDs,
+        reputation = record.requiresReputation,
+        isQuestline = isQuestline,
+        questline = record.questline,
+        instanceKey = (record.wingKeys and record.wingKeys[1]) or (record.instanceIDs and record.instanceIDs[1]),
     }
-    view.pickup, view.giver = sentence(questID, "startedBy")
-    view.turnin, view.turninGiver = sentence(questID, "endedBy")
+    view.pickup, view.giver = giverParts(questID, "startedBy")
+    view.turnin, view.turninGiver = giverParts(questID, "endedBy")
     return view
 end
 
--- The quest IDs listed for an instance (or wing) view; a wing also takes its instance's quests that name no wing
-local function instanceQuestIDs(quests, view)
-    local ids, seen = {}, {}
-    local function add(list, onlyWithoutWing)
-        for _, questID in ipairs(list) do
-            if not seen[questID] and not (onlyWithoutWing and quests:Get(questID).wingKeys) then
-                seen[questID] = true
-                ids[#ids + 1] = questID
-            end
-        end
-    end
-    if view.wingKey then
-        add(quests:FindBy("wingKeys", view.wingKey))
-        add(quests:FindBy("instanceIDs", view.instanceID), true)
-    else
-        add(quests:FindBy("instanceIDs", view.instanceID))
-    end
-    return ids
-end
-
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local QuestAccess = {}
 
 --- True when quests can be shown (the DataStore is on).
 function QuestAccess:IsAvailable()
-    return store("QuestStore") ~= nil
+    return StoreAccess:Get("QuestStore") ~= nil
+end
+
+--- Whether the quest is in the game (the client doesn't title it "<NYI>", not yet implemented).
+function QuestAccess:IsImplemented(questID)
+    local quests = StoreAccess:Get("QuestStore")
+    return quests ~= nil and quests:Get(questID) ~= nil and implemented(quests, questID)
 end
 
 --- One quest's view, built once per session.
 function QuestAccess:GetQuest(questID)
     if not questCache[questID] then
-        questCache[questID] = store("QuestStore") and buildQuest(questID) or nil
+        questCache[questID] = StoreAccess:Get("QuestStore") and buildQuest(questID) or nil
     end
     return questCache[questID]
 end
 
---- Whether `quest` passes the faction ("All" for both) and class ("All" for any) filters.
-function QuestAccess:Passes(quest, factionFilter, classFilter)
-    local faction = factionFilter or UnitFactionGroup("player")
-    local class = classFilter or select(2, UnitClass("player"))
+--- The level `quest` (a quest view) is shown at: its required level, else its quest level, else 0.
+function QuestAccess:GetShownLevel(quest)
+    return (quest.requiredLevel and quest.requiredLevel > 0 and quest.requiredLevel) or quest.questLevel or 0
+end
+
+--- Whether `quest` passes the faction ("All" for both), class ("All" for any) and race ("All" for any, else a
+--- race ID) filters; each defaults to the player's.
+function QuestAccess:Passes(quest, factionFilter, classFilter, raceFilter)
+    local GameApi = ns.GameApi
+    local faction = factionFilter or GameApi:GetPlayerFaction()
+    local class = classFilter or GameApi:GetPlayerClass()
+    local race = raceFilter or GameApi:GetPlayerRace()
     local factionOk = faction == "All" or quest.faction == "Both" or quest.faction == faction
-    local classOk = not quest.classOnly or class == "All"
-    for _, allowed in ipairs(quest.classes or { quest.classOnly }) do
+    local classOk = not quest.classes or class == "All"
+    for _, allowed in ipairs(quest.classes or {}) do
         classOk = classOk or strupper(allowed) == class
     end
-    return factionOk and classOk
+    local raceOk = race == "All" or not quest.races
+    for _, allowed in ipairs(not raceOk and quest.races or {}) do
+        raceOk = raceOk or allowed == race
+    end
+    return factionOk and classOk and raceOk
 end
 
---- An instance's (or wing's) quests, filtered by faction and class (QuestAccess:Passes), sorted by required
---- level, then name. A questline with several steps here is listed once, as its last step.
-function QuestAccess:GetInstanceQuests(view, factionFilter, classFilter)
-    local quests = store("QuestStore")
-    if not quests or not view then
-        return {}
-    end
-    local shown = {}
-    for _, questID in ipairs(instanceQuestIDs(quests, view)) do
-        local quest = self:GetQuest(questID)
-        if self:Passes(quest, factionFilter, classFilter) then
-            shown[#shown + 1] = quest
-        end
-    end
-    -- One entry per questline: a quest that is an earlier step of another listed quest's questline is
-    -- reached through that quest's questline view
-    local earlierStep = {}
-    for _, quest in ipairs(shown) do
-        for _, required in ipairs(prerequisites(quest.id)) do
-            earlierStep[required] = true
-        end
-    end
-    local results = {}
-    for _, quest in ipairs(shown) do
-        if not earlierStep[quest.id] then
-            results[#results + 1] = quest
-        end
-    end
-    sort(results, function(a, b)
-        local la = (a.reqLevel and a.reqLevel > 0 and a.reqLevel) or a.questLevel or 0
-        local lb = (b.reqLevel and b.reqLevel > 0 and b.reqLevel) or b.questLevel or 0
-        if la ~= lb then return la < lb end
-        return (a.name or "") < (b.name or "")
-    end)
-    return results
-end
-
---- The quests an instance's attunement lists (`view.attunement.questIDs`, the quests that award what lets you in),
---- passing the faction and class filters, in the attunement's order.
-function QuestAccess:GetAttunementQuests(view, factionFilter, classFilter)
-    local results = {}
-    if not store("QuestStore") or not (view and view.attunement) then
-        return results
-    end
-    for _, questID in ipairs(view.attunement.questIDs or {}) do
-        local quest = self:GetQuest(questID)
-        if quest and self:Passes(quest, factionFilter, classFilter) then
-            results[#results + 1] = quest
-        end
-    end
-    return results
-end
-
---- Whether an instance (or wing) has any quest, its own or its attunement's, passing the filters; cheaper than
---- listing them.
-function QuestAccess:HasInstanceQuests(view, factionFilter, classFilter)
-    local quests = store("QuestStore")
-    if not quests or not view then
-        return false
-    end
-    for _, questID in ipairs(instanceQuestIDs(quests, view)) do
-        if self:Passes(self:GetQuest(questID), factionFilter, classFilter) then
-            return true
-        end
-    end
-    return #self:GetAttunementQuests(view, factionFilter, classFilter) > 0
+--- The quests before `questID` in its questline, the first one first (walking `requires`); empty without any.
+function QuestAccess:GetPrerequisites(questID)
+    return StoreAccess:Get("QuestStore") and prerequisites(questID) or {}
 end
 
 --- The whole questline ending in `questID`, prerequisites first (walking `requires`), or nil without one.
 --- Each step: `{ id, quest (its view), stepIndex, totalSteps, isDungeonQuest, isCompleted, isActive }`.
 function QuestAccess:GetQuestline(questID)
-    local quests = store("QuestStore")
+    local quests = StoreAccess:Get("QuestStore")
     if not quests or not quests:Get(questID) then
         return nil
     end
@@ -288,15 +241,12 @@ function QuestAccess:ClearCache()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.Data = ns.Data or {}
 ns.Data.QuestAccess = QuestAccess
 
 -- Quest titles and NPC names arrive from the client later; cached views rebuild with them
-local liveData = ns.DataStore and ns.DataStore.Live
-if liveData then
-    liveData:AddListener(function()
-        QuestAccess:ClearCache()
-    end)
-end
+StoreAccess:AddLoadListener(function()
+    QuestAccess:ClearCache()
+end)

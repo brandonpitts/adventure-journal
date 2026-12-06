@@ -69,17 +69,17 @@ local COMPARE = {
 }
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local InstanceListOrder = {}
 
 --- The list's instances of `instanceType`, filtered by the search box and sorted ("level", "levelDesc",
 --- "alphabetical", "sizeAsc" or "sizeDesc").
 function InstanceListOrder:Filtered(instanceType, searchQuery, sortOrder)
-    local Access = ns.Data.InstanceAccess
+    local InstanceAccess = ns.Data.InstanceAccess
     local results = {}
-    for _, dungeon in ipairs(Access:GetInstanceList(instanceType)) do
-        if Access:InstanceMatches(dungeon, searchQuery) then
+    for _, dungeon in ipairs(InstanceAccess:GetInstanceList(instanceType)) do
+        if InstanceAccess:InstanceMatches(dungeon, searchQuery) then
             results[#results + 1] = dungeon
         end
     end
@@ -87,16 +87,16 @@ function InstanceListOrder:Filtered(instanceType, searchQuery, sortOrder)
     return results
 end
 
---- `instances` (sorted) in sections by the template's `listGroups` field, lowest value first, each titled with
---- its header text; those without the field last, untitled. Without grouping, one untitled section.
+--- `instances` (sorted) in list groups by the template's `listGroups` field, lowest value first, each titled with
+--- its header text; those without the field last, untitled. Without grouping, one untitled list group.
 function InstanceListOrder:Grouped(template, instances, isOn)
-    local groups = template.listGroups
-    if not (groups and isOn) then
+    local grouping = template.listGroups
+    if not (grouping and isOn) then
         return { { entries = instances } }
     end
     local byValue, values, rest = {}, {}, {}
     for _, instance in ipairs(instances) do
-        local value = instance[groups.field]
+        local value = instance[grouping.field]
         if value == nil then
             rest[#rest + 1] = instance
         else
@@ -109,15 +109,15 @@ function InstanceListOrder:Grouped(template, instances, isOn)
         end
     end
     sort(values)
-    local sections = {}
+    local listGroups = {}
     for i, value in ipairs(values) do
-        sections[i] = { title = ns.Templates:Text(template, groups.text, value), entries = byValue[value] }
+        listGroups[i] = { title = ns.Templates:Text(template, grouping.text, value), entries = byValue[value] }
     end
-    sections[#sections + 1] = { entries = rest }
-    return sections
+    listGroups[#listGroups + 1] = { entries = rest }
+    return listGroups
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.InstanceListOrder = InstanceListOrder

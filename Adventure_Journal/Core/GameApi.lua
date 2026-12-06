@@ -1,23 +1,30 @@
 -- ============================================================================
 -- Adventure Journal - Core/GameApi.lua
--- The client calls the Journal's screens make, each wrapped once: item info,
--- quality colors, item tooltips and clicks, creature portraits, atlases, the
--- world map and waypoints, the player's quest log, and shift-clicked item
--- links. Each wrapper uses the
--- one call Forever (1.60.1) provides, checked against the client's own API
--- lists (BlizzardInterfaceResources, forever branch).
+-- The client calls the Journal makes, each wrapped once: the player (class,
+-- faction, race, level, where they are), item info, quality colors, item and
+-- spell tooltips and clicks, class names and colors, creature portraits,
+-- atlases, the Collections art, the world map and waypoints, the player's
+-- quest log, shift-clicked item links, and sounds. Each wrapper uses the one
+-- call Forever provides, checked against the client's own API lists
+-- (BlizzardInterfaceResources, forever branch). Not wrapped: the frame
+-- toolkit (frames, tooltips' lines, dropdowns, timers, the cursor, modifier
+-- keys, the combat check, ReloadUI); the bindings (KeybindManager.lua) and
+-- the reputation calls (GameApiReputation.lua), each in its own Core file; and
+-- the DataStore's own client lookups (its Live.lua), which load without Core.
 -- ============================================================================
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
 -- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
-local pcall = pcall
 local type = type
 local hooksecurefunc = hooksecurefunc
+local CreateFrame = CreateFrame
+local C_AddOns = C_AddOns
 local C_Item = C_Item
 local C_Map = C_Map
 local C_QuestLog = C_QuestLog
+local C_Spell = C_Spell
 local C_SuperTrack = C_SuperTrack
 local C_Texture = C_Texture
 local GameTooltip = GameTooltip
@@ -26,16 +33,100 @@ local UIErrorsFrame = UIErrorsFrame
 local ERR_NOT_IN_COMBAT = ERR_NOT_IN_COMBAT
 local UiMapPoint = UiMapPoint
 local SetPortraitTextureFromCreatureDisplayID = SetPortraitTextureFromCreatureDisplayID
+local HandleModifiedItemClick = HandleModifiedItemClick
+local ChatFrameUtil = ChatFrameUtil
+local PlaySound = PlaySound
+local SOUNDKIT = SOUNDKIT
+local UnitClass = UnitClass
+local UnitFactionGroup = UnitFactionGroup
+local UnitRace = UnitRace
+local UnitEffectiveLevel = UnitEffectiveLevel
+local GetInstanceInfo = GetInstanceInfo
+local GetSubZoneText = GetSubZoneText
+local LOCALIZED_CLASS_NAMES_MALE = LOCALIZED_CLASS_NAMES_MALE
+local RAID_CLASS_COLORS = RAID_CLASS_COLORS
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
--- (None required)
+-- Whether the Blizzard_Collections addon (the stone background's template) has been loaded
+local collectionsLoaded = false
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local GameApi = {}
+
+--- The player's class as the game's file token ("WARRIOR").
+function GameApi:GetPlayerClass()
+    local _, classToken = UnitClass("player")
+    return classToken
+end
+
+--- The player's faction: "Alliance" or "Horde" (nil before the game has set it).
+function GameApi:GetPlayerFaction()
+    return UnitFactionGroup("player")
+end
+
+--- The player's race ID.
+function GameApi:GetPlayerRace()
+    local _, _, raceID = UnitRace("player")
+    return raceID
+end
+
+--- The player's level: the effective one, which the game's own difficulty colors use.
+function GameApi:GetPlayerLevel()
+    return UnitEffectiveLevel("player")
+end
+
+--- The instance the player is in: its instance ID and the client's type for it ("none" outside, "party", "raid").
+--- @return number|nil instanceID, string clientType
+function GameApi:GetCurrentInstance()
+    local _, clientType, _, _, _, _, _, instanceID = GetInstanceInfo()
+    return instanceID, clientType
+end
+
+--- The subzone the player stands in (the name under the minimap), "" when none.
+function GameApi:GetSubZone()
+    return GetSubZoneText()
+end
+
+--- A class's name as the game shows it ("Priest"), from its file token or stored name ("PRIEST", "Priest").
+function GameApi:GetClassName(class)
+    return LOCALIZED_CLASS_NAMES_MALE[class:upper()]
+end
+
+--- A class's color, from its file token or stored name: `{ r, g, b }`, or nil for an unknown class.
+function GameApi:GetClassColor(class)
+    local color = RAID_CLASS_COLORS[class:upper()]
+    return color and { color.r, color.g, color.b } or nil
+end
+
+--- Plays one of the journal's sounds by its name in the style table (Styles.SOUNDS: "CLICK", "TAB", ...).
+function GameApi:PlaySound(name)
+    PlaySound(SOUNDKIT[ns.UI.Styles.SOUNDS[name]])
+end
+
+--- Creates the Collections window's stone background (CollectionsBackgroundTemplate) in `parent`, loading its
+--- addon the first time.
+--- @return Frame
+function GameApi:CreateCollectionsBackground(parent)
+    if not collectionsLoaded then
+        C_AddOns.LoadAddOn("Blizzard_Collections")
+        collectionsLoaded = true
+    end
+    return CreateFrame("Frame", nil, parent, "CollectionsBackgroundTemplate")
+end
+
+--- A map's info (C_Map.GetMapInfo: name, mapType, parentMapID, ...), or nil.
+function GameApi:GetMapInfo(uiMapID)
+    return C_Map.GetMapInfo(uiMapID)
+end
+
+--- The map under a point of `uiMapID` (x and y 0-1), or nil.
+function GameApi:GetMapInfoAtPosition(uiMapID, x, y)
+    return C_Map.GetMapInfoAtPosition(uiMapID, x, y)
+end
 
 --- An item's info (C_Item.GetItemInfo's 13 returns). An item the client hasn't loaded yet is requested, and
 --- answered from its instant info instead: name, link, level and price are nil, quality 1.
@@ -63,11 +154,17 @@ function GameApi:GetItemIcon(itemID)
     return C_Item.GetItemIconByID(itemID)
 end
 
+--- An item's equip slot token ("INVTYPE_HEAD", "" when it isn't worn), known without loading the item.
+function GameApi:GetItemEquipSlot(itemID)
+    local _, _, _, equipLoc = C_Item.GetItemInfoInstant(itemID)
+    return equipLoc
+end
+
 --- The color of an item quality (default 1, common).
 --- @return number r, number g, number b
 function GameApi:GetQualityColor(quality)
     local r, g, b = C_Item.GetItemQualityColor(quality or 1)
-    return r or 1, g or 1, b or 1
+    return r, g, b
 end
 
 --- Shows the item tooltip for `owner`: the item link when there is one, else the item ID.
@@ -79,6 +176,26 @@ function GameApi:ShowItemTooltip(owner, itemID, itemLink)
         GameTooltip:SetItemByID(itemID)
     end
     GameTooltip:Show()
+end
+
+--- A spell's name and icon from the client (nil until it has loaded them).
+function GameApi:GetSpellInfo(spellID)
+    local info = C_Spell.GetSpellInfo(spellID)
+    return info and info.name, info and info.iconID
+end
+
+function GameApi:ShowSpellTooltip(owner, spellID)
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetSpellByID(spellID)
+    GameTooltip:Show()
+end
+
+--- A click on a spell: Shift links it in chat.
+function GameApi:HandleSpellClick(spellID)
+    local link = C_Spell.GetSpellLink(spellID)
+    if link then
+        HandleModifiedItemClick(link)
+    end
 end
 
 --- A click on an item: Shift links it in chat, Ctrl previews it in the dressing room (the game's own handling).
@@ -94,7 +211,8 @@ function GameApi:SetCreaturePortrait(texture, displayID)
     if type(displayID) ~= "number" or displayID <= 0 then
         return false
     end
-    return (pcall(SetPortraitTextureFromCreatureDisplayID, texture, displayID))
+    SetPortraitTextureFromCreatureDisplayID(texture, displayID)
+    return true
 end
 
 --- An atlas's info and file, or nil when this client lacks the atlas.
@@ -107,12 +225,17 @@ function GameApi:GetAtlasInfo(name)
     end
 end
 
+--- Shows the game's own "can't do that in combat" error at the top of the screen.
+function GameApi:ShowCombatError()
+    UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, ns.UI.Styles:RGB("ERROR_MESSAGE"))
+end
+
 --- Opens the world map on `uiMapID` (the Journal stays open). Out of combat only.
 -- Opens through C_Map, never OpenWorldMap or WorldMapFrame:SetMapID: those taint the map's pins, and the
 -- game then blocks the map's own SetPassThroughButtons calls.
 function GameApi:OpenWorldMap(uiMapID)
     if InCombatLockdown() then
-        UIErrorsFrame:AddMessage(ERR_NOT_IN_COMBAT, 1.0, 0.1, 0.1)
+        self:ShowCombatError()
         return
     end
     C_Map.OpenWorldMap(uiMapID)
@@ -145,22 +268,20 @@ end
 --- Opens the world map and quest log to one quest's details, showing only that quest on the map (what clicking
 --- a quest's title in the objective tracker does). The quest must be in the player's quest log.
 function GameApi:OpenQuestInLog(questID)
-    if questID and QuestMapFrame_OpenToQuestDetails and self:IsQuestActive(questID) then
-        pcall(QuestMapFrame_OpenToQuestDetails, questID)
+    if questID and self:IsQuestActive(questID) then
+        -- Read when called: the world map's quest log loads with the map, after this file
+        _G.QuestMapFrame_OpenToQuestDetails(questID)
     end
 end
 
 --- Calls `handler(itemName)` when the player shift-clicks an item link anywhere and no chat box is open to take
 --- it (a chat box keeps priority). Runs after the game's own link handling; `handler` decides whether to use it.
 function GameApi:OnItemLinkInserted(handler)
-    if not (ChatFrameUtil and ChatFrameUtil.InsertLink) then
-        return
-    end
     hooksecurefunc(ChatFrameUtil, "InsertLink", function(link)
         if type(link) ~= "string" or not link:find("|Hitem:", 1, true) then
             return
         end
-        if ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow() then
+        if ChatFrameUtil.GetActiveWindow() then
             return
         end
         local name = link:match("|h%[(.-)%]|h")
@@ -171,6 +292,6 @@ function GameApi:OnItemLinkInserted(handler)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.GameApi = GameApi

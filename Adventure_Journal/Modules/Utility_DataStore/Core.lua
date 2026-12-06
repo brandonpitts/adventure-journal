@@ -9,18 +9,23 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 -- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
-local _G = _G
 local DataStore = ns.DataStore
 local Constants = DataStore.Constants
 
 -- ----------------------------------------------------------------------------
--- 2. Module Definition
+-- 2. Private File Helpers & Constants
+-- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local DataStoreModule = {
     id = Constants.MODULE_ID,
     title = "DataStore",
     addonName = "Utility_DataStore",
-    description = "The game data the Journal shows: items, dungeons, bosses, NPCs, quests and places. Turning it off leaves every page with placeholders and turns off Search.",
+    description = "The game data the Journal shows: items, dungeons, bosses, NPCs, quests and places. Turning it off "
+        .. "leaves every page with placeholders and turns off Search.",
     icon = "Interface\\Icons\\INV_Misc_Book_11",
     order = 800,
     isUtility = true,
@@ -32,17 +37,11 @@ function DataStoreModule:OnUnload()
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Registration
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
-if _G.JournalBase and _G.JournalBase.RegisterModule then
-    _G.JournalBase:RegisterModule(DataStoreModule)
-elseif ns.ModuleRegistry and ns.ModuleRegistry.Register then
-    ns.ModuleRegistry:Register(DataStoreModule)
-end
+ns.Core:RegisterModule(DataStoreModule)
 
--- Read access for developer tools (one field on the existing global; no new global)
-if _G.JournalBase then
-    _G.JournalBase.DataStore = DataStore
-end
+-- Read access for developer tools: one field on the journal's core, which is the JournalBase global
+ns.Core.DataStore = DataStore
 
 DataStore.Module = DataStoreModule

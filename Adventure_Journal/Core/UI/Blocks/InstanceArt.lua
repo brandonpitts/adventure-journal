@@ -50,7 +50,7 @@ function InstanceArt:Apply(texture, view)
             texture.missingIcon:Hide()
         end
     else
-        texture:SetColorTexture(0, 0, 0, 1)
+        texture:SetColorTexture(Styles:Color("ART_BLANK"))
         if not texture.missingIcon then
             local missingIcon = texture:GetParent():CreateTexture(nil, "OVERLAY")
             missingIcon:SetSize(40, 40)

@@ -13,30 +13,31 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 local tonumber = tonumber
 local tostring = tostring
-local UnitEffectiveLevel = UnitEffectiveLevel
-local UnitLevel = UnitLevel
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
--- A level the data doesn't know (no level given)
-local UNKNOWN = { 0.92, 0.86, 0.70 }
 -- Skull ("??") levels; the data stores them as -1
 local SKULL_LEVEL = -1
 
 local function playerLevel()
-    return (UnitEffectiveLevel and UnitEffectiveLevel("player")) or (UnitLevel and UnitLevel("player")) or 1
+    return ns.GameApi:GetPlayerLevel()
+end
+
+-- A level the data doesn't know (no level given): Styles' LEVEL_UNKNOWN
+local function unknown()
+    return ns.UI.Styles:RGB("LEVEL_UNKNOWN")
 end
 
 local function unpackColor(color)
     if color then
         return color.r, color.g, color.b
     end
-    return UNKNOWN[1], UNKNOWN[2], UNKNOWN[3]
+    return unknown()
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local LevelColors = {}
 
@@ -47,17 +48,14 @@ local LevelColors = {}
 --- @return number r, number g, number b
 function LevelColors:ForRange(minLevel, maxLevel)
     if minLevel == SKULL_LEVEL or maxLevel == SKULL_LEVEL then
-        return unpackColor(QuestDifficultyColors and QuestDifficultyColors.impossible)
+        return unpackColor(QuestDifficultyColors.impossible)
     end
     if not minLevel then
-        return UNKNOWN[1], UNKNOWN[2], UNKNOWN[3]
+        return unknown()
     end
     maxLevel = maxLevel or minLevel
     local player = playerLevel()
     local nearest = (player < minLevel and minLevel) or (player > maxLevel and maxLevel) or player
-    if not GetRelativeDifficultyColor then
-        return UNKNOWN[1], UNKNOWN[2], UNKNOWN[3]
-    end
     return unpackColor(GetRelativeDifficultyColor(player, nearest))
 end
 
@@ -74,7 +72,7 @@ end
 function LevelColors:ForText(text)
     text = text and tostring(text)
     if not text or text == "" then
-        return UNKNOWN[1], UNKNOWN[2], UNKNOWN[3]
+        return unknown()
     end
     if text:find("%?%?") then
         return self:ForRange(SKULL_LEVEL)
@@ -84,13 +82,6 @@ function LevelColors:ForText(text)
         return self:ForRange(tonumber(low), tonumber(high))
     end
     return self:ForLevel(tonumber(text:match("%d+")))
-end
-
---- `r, g, b` as a "rrggbb" hex string for |c color codes.
---- @return string
-function LevelColors:ToHex(r, g, b)
-    return string.format("%02x%02x%02x", math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5),
-        math.floor(b * 255 + 0.5))
 end
 
 -- ----------------------------------------------------------------------------

@@ -14,21 +14,20 @@ local ipairs = ipairs
 local max = math.max
 local setmetatable = setmetatable
 local CreateFrame = CreateFrame
-local PlaySound = PlaySound
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
-local Blocks = ns.UI.Blocks
 local Styles = ns.UI.Styles
-local NAME = { 1.0, 0.88, 0.55 }
-local NAME_HOVER = { 1.0, 0.94, 0.68 }
-local NAME_SELECTED = { 1.0, 0.98, 0.82 }
+local Blocks = ns.UI.Blocks
+local NAME = Styles.COLORS.ENCOUNTER_NAME
+local NAME_HOVER = Styles.COLORS.ENCOUNTER_NAME_HOVER
+local NAME_SELECTED = Styles.COLORS.ENCOUNTER_NAME_SELECTED
 local LEFT_MARGIN = 26
 local START_Y = -16
 
 local function shadowed(fs)
-    fs:SetShadowColor(0, 0, 0, 1.0)
+    fs:SetShadowColor(Styles:Color("TEXT_SHADOW"))
     fs:SetShadowOffset(1, -1)
     return fs
 end
@@ -92,7 +91,7 @@ function EncounterList:CreateButton()
         end
     end)
     btn:SetScript("OnClick", function(b)
-        PlaySound(Styles.SOUNDS.CLICK)
+        ns.GameApi:PlaySound("SELECT")
         if b.boss then
             self.onSelect(b.boss)
         end
@@ -140,7 +139,7 @@ function EncounterList:SetButton(btn, boss, options)
     btn.nameText:SetTextColor(c[1], c[2], c[3])
 
     if options.showLevel then
-        Blocks.LevelTag:ApplyEncounter(btn.levelText, boss, options.useDifficultyColor)
+        Blocks.LevelTag:ApplyEncounter(btn.levelText, boss, options.useDifficultyColor, options.levelWords)
         btn.levelText:Show()
     else
         btn.levelText:Hide()
@@ -148,8 +147,9 @@ function EncounterList:SetButton(btn, boss, options)
 end
 
 --- Draws `sections` in order. Each section: `{ encounters, label, color, dividerAfter, dividerBefore }`; a
---- `label` adds a header line. `options`: `selected` (the selected encounter), `showLevel`,
---- `useDifficultyColor`, `instance` (for portraits), `iconFor(encounter)` (the icon shown without a portrait).
+--- `label` adds a header line in `color` (a Styles color name). `options`: `selected` (the selected encounter),
+--- `showLevel`, `useDifficultyColor`, `levelWords` (LevelTag:ForEncounter's), `instance` (for portraits),
+--- `iconFor(encounter)` (the icon shown without a portrait).
 --- Returns the number of buttons drawn.
 function EncounterList:Render(sections, options)
     self:Hide()
@@ -183,7 +183,7 @@ function EncounterList:Render(sections, options)
                 headerIndex = headerIndex + 1
                 local hdr = self:Header(headerIndex)
                 hdr.title:SetText(section.label)
-                hdr.title:SetTextColor(section.color[1], section.color[2], section.color[3])
+                Styles:TextColor(hdr.title, section.color)
                 placeAcross(hdr, self.child, y)
                 y = y - 44
             end

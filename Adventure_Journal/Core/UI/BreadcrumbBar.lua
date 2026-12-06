@@ -15,7 +15,6 @@ local ipairs = ipairs
 local setmetatable = setmetatable
 local type = type
 local CreateFrame = CreateFrame
-local PlaySound = PlaySound
 local MenuResponse = MenuResponse
 local NavBar_Initialize = NavBar_Initialize
 local NavBar_AddButton = NavBar_AddButton
@@ -26,50 +25,51 @@ local Constants = ns.Constants
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
-local HOME_LABEL = "Home"
+local Styles = ns.UI.Styles
+local HOME_LABEL = ns.Templates:BaseText("crumbHome")
 local MENU_MAX_HEIGHT = 380
 
 --- Draws the recessed track: dark fill, inner top shadow, bronze edges and a faint center rail.
 --- @param frame Frame
 local function applyRecessedTrackStyle(frame)
-    local white = Constants.ASSETS.WHITE_8X8
-    local function line(layer, r, g, b, a)
+    local white = Styles.ASSETS.WHITE_8X8
+    local function line(layer, color)
         local tex = frame:CreateTexture(nil, layer)
         tex:SetTexture(white)
-        tex:SetVertexColor(r, g, b, a)
+        Styles:Tint(tex, color)
         return tex
     end
 
-    local bg = line("BACKGROUND", 0.13, 0.12, 0.10, 0.92)
+    local bg = line("BACKGROUND", "CRUMB_FILL")
     bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
     bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
 
-    local innerShadowTop = line("BORDER", 0.03, 0.03, 0.03, 0.65)
+    local innerShadowTop = line("BORDER", "CRUMB_INNER_SHADOW")
     innerShadowTop:SetHeight(3)
     innerShadowTop:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
     innerShadowTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
 
-    local centerRail = line("BORDER", 0.32, 0.26, 0.17, 0.42)
+    local centerRail = line("BORDER", "CRUMB_RAIL")
     centerRail:SetHeight(1)
     centerRail:SetPoint("LEFT", frame, "LEFT", 6, 0)
     centerRail:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
 
-    local top = line("ARTWORK", 0.28, 0.23, 0.15, 0.95)
+    local top = line("ARTWORK", "CRUMB_EDGE_TOP")
     top:SetHeight(1)
     top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
 
-    local bottom = line("ARTWORK", 0.48, 0.39, 0.24, 0.95)
+    local bottom = line("ARTWORK", "CRUMB_EDGE_BOTTOM")
     bottom:SetHeight(1)
     bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
     bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
 
-    local left = line("ARTWORK", 0.36, 0.29, 0.18, 0.95)
+    local left = line("ARTWORK", "CRUMB_EDGE_SIDE")
     left:SetWidth(1)
     left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -1)
     left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 1)
 
-    local right = line("ARTWORK", 0.36, 0.29, 0.18, 0.95)
+    local right = line("ARTWORK", "CRUMB_EDGE_SIDE")
     right:SetWidth(1)
     right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -1)
     right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 1)
@@ -105,7 +105,7 @@ local function fillMenu(rootDescription, sections)
                 rootDescription:CreateRadio(entry.text, function()
                     return entry.isCurrent == true
                 end, function()
-                    PlaySound(Constants.SOUNDS.CLICK)
+                    ns.GameApi:PlaySound("CLICK")
                     entry.onSelect()
                     return MenuResponse.CloseAll
                 end)
@@ -172,7 +172,7 @@ end
 
 --- Runs the root step's callback, or the fallback when it has none.
 function BreadcrumbBar:OnRootClicked()
-    PlaySound(Constants.SOUNDS.CLICK)
+    ns.GameApi:PlaySound("CLICK")
     local rootCb = self.steps[1] and self.steps[1].onClick
     self:PopToIndex(1)
     if type(rootCb) == "function" then
@@ -236,7 +236,7 @@ function BreadcrumbBar:Refresh()
             id = index,
             name = step.label,
             OnClick = function()
-                PlaySound(Constants.SOUNDS.CLICK)
+                ns.GameApi:PlaySound("CLICK")
                 self:PopToIndex(index)
                 if type(step.onClick) == "function" then
                     step.onClick()

@@ -1,50 +1,54 @@
 -- ============================================================================
 -- Journal_Dungeons - Template.lua
--- The dungeon template: Core's instance template with the dungeon's noun,
--- settings, and boss-list sections.
+-- The dungeon template: Core's instance template with its instance type,
+-- settings and favorites, and the words that name a dungeon.
 -- ============================================================================
 local addonName, parent = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 -- (None required)
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 -- (None required)
 
 -- ----------------------------------------------------------------------------
--- 3. Template Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
+-- Template Definition
 parent.Templates:Extend("instance", "dungeon", {
-    noun = "Dungeon",
     instanceType = "dungeon",
     settings = "dungeons",
-    -- The page's settings: our name -> the saved setting's key in the "dungeons" settings
-    settingKeys = {
-        showLevel = "showBossLevel", showColor = "showBossDifficultyColor", showMinor = "showMinorMonsters",
-        hideMinor = "hideMinorMonsters", showEvents = "showEventBosses", showChallenges = "showDungeonSetChallenges",
-        showIncomplete = "showIncompleteBosses",
-        showBothFactions = "showBothFactionData", showAllClasses = "showAllClassQuests", mapButton = "worldMapDungeonIcons",
-        listSort = "dungeonListSort", listLayout = "dungeonListLayout",
-        favorites = "favoriteDungeons", showFavorites = "showFavoritesSection",
-    },
-    -- The dungeon list has favorites (raids don't)
+    -- The Map Icons setting for dungeon entrances: the world map's pins and the book's Show on Map button
+    mapIcons = "dungeonIcons",
+    -- The dungeon list has favorites
     favorites = true,
-    -- The boss list's sections, in order (InstanceAccess:GroupEncounters sorts encounters into these kinds)
-    encounterSections = {
-        { kind = "event", dividerAfter = true },
-        { kind = "boss" },
-        { kind = "rare", label = "Rare Encounters", color = { 0.85, 0.90, 1.0 } },
-        { kind = "minor", label = "Minor & Quest Encounters", color = { 0.75, 0.70, 0.60 } },
-        { kind = "challenge", label = "Dungeon Set Challenges (Tier 0.5)", color = { 1.0, 0.82, 0.20 } },
-        { kind = "zone", dividerBefore = true },
+    text = {
+        overviewTab = "Dungeon Overview",
+        overviewTabHint = "View dungeon lore, artwork, and world map entrance.",
+        overviewTabOff = "Overview is only available on the main dungeon page.",
+        overviewTabHow = "Click the dungeon portrait in the upper-left to enable.",
+        allLoot = "All Dungeon Loot",
+        allLootHint = "View every item drop across the entire dungeon.",
+        questsTab = "Dungeon Quests",
+        questsTabHint = "View all quests, questlines, and rewards for this dungeon.",
+        questsTabOff = "No quests available for your faction or class in this dungeon.",
+        noQuests = "No quests available for this dungeon.",
+        headerToAllLoot = "<Click to view All Dungeon Loot & enable Overview tab>",
+        headerToOverview = "<Click to return to Dungeon Overview>",
+        headerSelected = "Main Dungeon Page selected",
+        thisInstance = "the dungeon",
+        noInstanceLoot = "No item drops recorded for this dungeon.",
+        mapEntranceUnnamed = "Click to view dungeon entrance on the World Map.",
+        wingLabel = "Dungeon Wing",
+        allHeader = "Dungeons",
     },
 })
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 -- (Registered with parent.Templates)

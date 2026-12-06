@@ -16,13 +16,15 @@ local GameTooltip = GameTooltip
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
-local TITLE_COLOR = { 1.0, 0.82, 0.0 }
-local META_COLOR = { 0.90, 0.82, 0.62 }
-local LORE_COLOR = { 0.85, 0.85, 0.85 }
-local HINT_COLOR = { 0.25, 0.92, 0.32 }
+local Styles = ns.UI.Styles
+local TITLE_COLOR = Styles.COLORS.GOLD
+local META_COLOR = Styles.COLORS.TOOLTIP_META
+local LORE_COLOR = Styles.COLORS.TOOLTIP_NOTE
+local HINT_COLOR = Styles.COLORS.TOOLTIP_HINT
+local WING_COLOR = Styles.COLORS.TOOLTIP_LABEL
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local InstanceTooltip = {}
 
@@ -39,10 +41,10 @@ function InstanceTooltip:Fill(template, view)
     if view.location then
         parts[#parts + 1] = view.location
     end
-    if view.wingKey then
+    if view.isWing then
         parts[#parts + 1] = T:Text(template, "wingLabel")
     end
-    GameTooltip:AddLine(concat(parts, " • "), META_COLOR[1], META_COLOR[2], META_COLOR[3])
+    GameTooltip:AddLine(concat(parts, T:Text(template, "metaSeparator")), META_COLOR[1], META_COLOR[2], META_COLOR[3])
     if view.description and view.description ~= "" then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(view.description, LORE_COLOR[1], LORE_COLOR[2], LORE_COLOR[3], true)
@@ -53,7 +55,7 @@ function InstanceTooltip:Fill(template, view)
         GameTooltip:AddLine(T:Text(template, "listWings"), TITLE_COLOR[1], TITLE_COLOR[2], TITLE_COLOR[3])
         for _, wing in ipairs(ns.Data.InstanceAccess:GetWings(view)) do
             GameTooltip:AddDoubleLine(wing.name, wing.level and T:Text(template, "listLevel", wing.level) or "",
-                0.95, 0.95, 0.95, META_COLOR[1], META_COLOR[2], META_COLOR[3])
+                WING_COLOR[1], WING_COLOR[2], WING_COLOR[3], META_COLOR[1], META_COLOR[2], META_COLOR[3])
         end
     end
     GameTooltip:AddLine(" ")
@@ -66,6 +68,6 @@ function InstanceTooltip:Fill(template, view)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.InstanceTooltip = InstanceTooltip

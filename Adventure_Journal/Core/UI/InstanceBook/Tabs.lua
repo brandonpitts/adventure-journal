@@ -4,26 +4,22 @@
 -- which show, which are enabled, and what a click opens.
 -- ============================================================================
 local addonName, ns = ...
-local addonNs = ns
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
-local UnitClass = UnitClass
-local UnitFactionGroup = UnitFactionGroup
 local Blocks = ns.UI.Blocks
 local QuestAccess = ns.Data.QuestAccess
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
--- (None required)
+local Styles = ns.UI.Styles
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local InstanceBook = ns.UI.InstanceBook
 
@@ -31,15 +27,15 @@ local InstanceBook = ns.UI.InstanceBook
 --- open instance's own icon.
 --- @param bookFrame Frame
 function InstanceBook:BuildRightSideTabs(bookFrame)
-    local window = addonNs.UI.MainFrame.frame or bookFrame
+    local window = ns.UI.MainFrame.frame or bookFrame
 
     local function onClick(key)
         if self.activeRightTab == key then
             return
         end
-        PlaySound(addonNs.UI.Styles.SOUNDS.TAB)
+        ns.GameApi:PlaySound("TAB")
         self.activeRightTab = key
-        -- Quests belong to the dungeon, so opening them leaves the boss page
+        -- Quests belong to the instance, so opening them leaves the boss page
         if key == "quests" and self.selectedBoss then
             self.selectedBoss = nil
             self.suppressSearchAutoBoss = true
@@ -56,26 +52,26 @@ function InstanceBook:BuildRightSideTabs(bookFrame)
 
     local function onTooltip(tab)
         if tab.tabKey == "overview" then
-            GameTooltip:SetText(self:T("overviewTab"), 1.0, 0.82, 0.0)
+            GameTooltip:SetText(self:T("overviewTab"), Styles:RGB("GOLD"))
             if tab.isEnabled then
-                GameTooltip:AddLine(self:T("overviewTabHint"), 0.90, 0.90, 0.90, true)
+                Styles:TooltipLine(GameTooltip, self:T("overviewTabHint"), "TOOLTIP_BODY", true)
             else
-                GameTooltip:AddLine(self:T("overviewTabOff"), 0.75, 0.75, 0.75, true)
-                GameTooltip:AddLine(self:T("overviewTabHow"), 0.35, 0.95, 0.45, true)
+                Styles:TooltipLine(GameTooltip, self:T("overviewTabOff"), "TOOLTIP_OFF", true)
+                Styles:TooltipLine(GameTooltip, self:T("overviewTabHow"), "TOOLTIP_HINT", true)
             end
         elseif tab.tabKey == "quests" then
-            GameTooltip:SetText(self:T("questsTab"), 1.0, 0.82, 0.0)
+            GameTooltip:SetText(self:T("questsTab"), Styles:RGB("GOLD"))
             if tab.isEnabled then
-                GameTooltip:AddLine(self:T("questsTabHint"), 0.90, 0.90, 0.90, true)
+                Styles:TooltipLine(GameTooltip, self:T("questsTabHint"), "TOOLTIP_BODY", true)
             else
-                GameTooltip:AddLine(self:T("questsTabOff"), 0.75, 0.75, 0.75, true)
+                Styles:TooltipLine(GameTooltip, self:T("questsTabOff"), "TOOLTIP_OFF", true)
             end
         elseif self.selectedBoss then
-            GameTooltip:SetText(self:T("encounterLoot", self.selectedBoss.name or "?"), 1.0, 0.82, 0.0)
-            GameTooltip:AddLine(self:T("encounterLootHint"), 0.90, 0.90, 0.90, true)
+            GameTooltip:SetText(self:T("encounterLoot", self.selectedBoss.name or "?"), Styles:RGB("GOLD"))
+            Styles:TooltipLine(GameTooltip, self:T("encounterLootHint"), "TOOLTIP_BODY", true)
         else
-            GameTooltip:SetText(self:T("allLoot"), 1.0, 0.82, 0.0)
-            GameTooltip:AddLine(self:T("allLootHint"), 0.90, 0.90, 0.90, true)
+            GameTooltip:SetText(self:T("allLoot"), Styles:RGB("GOLD"))
+            Styles:TooltipLine(GameTooltip, self:T("allLootHint"), "TOOLTIP_BODY", true)
         end
     end
 
@@ -94,24 +90,20 @@ function InstanceBook:BuildRightSideTabs(bookFrame)
 end
 
 --- Updates the side tabs: which show, which is selected (checked), which are disabled (greyed out),
---- and the Overview tab's icon (the open dungeon's own).
+--- and the Overview tab's icon (the open instance's own).
 function InstanceBook:UpdateSideTabs()
     if not self.sideTabs then
         return
     end
     local overviewIcon = self.template.tabs[1].icon
-    self.sideTabs:Get("overview").icon:SetTexture((self.currentDungeon and self.currentDungeon.icon) or overviewIcon)
+    self.sideTabs:Get("overview").icon:SetTexture((self.currentInstance and self.currentInstance.icon) or overviewIcon)
 
     local hasBoss = (self.selectedBoss ~= nil)
     -- Quests come from the DataStore; the tab shows whenever it's on (never on the wing selection page)
     local hasQuestsModule = QuestAccess:IsAvailable() and not self.wingPage
     local hasQuests = false
-    if hasQuestsModule and self.currentDungeon then
-        local showBoth = self:Setting("showBothFactions") == true
-        local factionFilter = showBoth and "All" or (UnitFactionGroup("player") or "Both")
-        local _, playerClass = UnitClass("player")
-        local classFilter = self:Setting("showAllClasses") == true and "All" or playerClass
-        hasQuests = QuestAccess:HasInstanceQuests(self.currentDungeon, factionFilter, classFilter)
+    if hasQuestsModule and self.currentInstance then
+        hasQuests = QuestAccess:HasInstanceQuests(self.currentInstance, self.quests:Filters())
     end
 
     local overviewEnabled = not hasBoss
@@ -129,7 +121,8 @@ function InstanceBook:UpdateSideTabs()
     end
 
     self.sideTabs:Update({
-        overview = { shown = true, active = overviewEnabled and self.activeRightTab == "overview", enabled = overviewEnabled },
+        overview = { shown = true, active = overviewEnabled and self.activeRightTab == "overview",
+            enabled = overviewEnabled },
         loot = { shown = not self.wingPage, active = self.activeRightTab == "loot", enabled = lootEnabled },
         quests = { shown = hasQuestsModule, active = questsEnabled and self.activeRightTab == "quests",
             enabled = questsEnabled },
@@ -137,6 +130,6 @@ function InstanceBook:UpdateSideTabs()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 -- (Adds methods to ns.UI.InstanceBook)

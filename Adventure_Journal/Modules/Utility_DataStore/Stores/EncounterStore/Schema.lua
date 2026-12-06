@@ -17,25 +17,42 @@ local addonName, ns = ...
 local DataStore = ns.DataStore
 
 -- ----------------------------------------------------------------------------
--- 2. Store Definition
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
+-- Store Definition
 DataStore.StoreBase:New({
     name = "EncounterStore",
     kind = "Encounter",
     fields = {
-        instanceID  = { type = "key",    links = "InstanceStore", comment = "The instance: its client map ID, or its slug until the client ships the map." },
+        instanceID  = { type = "key",    links = "InstanceStore",
+            comment = "The instance: its client map ID, or its slug until the client ships the map." },
         wingKey     = { type = "string", links = "InstanceStore", comment = "The wing, for instances with wings." },
         order       = { type = "number", comment = "Position in the boss list." },
         kind        = { type = "string", comment = "boss (default), rare, minor, challenge or event." },
-        encounterID  = { type = "number", links = "EncounterStore", comment = "A group member's group (client encounter)." },
+        encounterID  = { type = "number", links = "EncounterStore",
+            comment = "A group member's group (client encounter)." },
         encounterKey = { type = "string", links = "EncounterStore", comment = "A group member's group (slug)." },
-        npcs        = { type = "table",  list = true, comment = "{ { npcID, role } }; roles: boss, add, friendly, protect." },
+        npcs        = { type = "table",  list = true,
+            comment = "{ { npcID, role } }; roles: boss, add, friendly, protect." },
         itemIDs     = { type = "table",  list = true, links = "ItemStore", comment = "The loot." },
-        lootSets    = { type = "table",  list = true, comment = "Loot that changes with circumstances: { { label, itemIDs } }, each shown under its own header." },
+        lootSets    = { type = "table",  list = true,
+            comment = "Loot that changes with circumstances: { { label, itemIDs } }, each shown under its own "
+                .. "header." },
         itemDetails = { type = "table",  comment = "Extras per item on this fight: { [itemID] = { note, faction } }." },
         holidayID   = { type = "number", comment = "For holiday bosses: the client's Holidays ID." },
         icon        = { type = "string", comment = "Our chosen icon." },
         abilityIDs  = { type = "table",  list = true, links = "AbilityStore", comment = "The fight's abilities." },
-        regionKey   = { type = "string", links = "LocationStore", comment = "Reserved (instance maps): the boss arena." },
+        regionKey   = { type = "string", links = "LocationStore",
+            comment = "Reserved (instance maps): the boss arena." },
     },
 })
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

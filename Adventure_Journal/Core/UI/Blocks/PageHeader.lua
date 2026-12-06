@@ -13,16 +13,15 @@ local addonName, ns = ...
 local setmetatable = setmetatable
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 local Blocks = ns.UI.Blocks
 local Styles = ns.UI.Styles
-local CREST = { Horde = "Interface\\Timer\\Horde-Logo", Alliance = "Interface\\Timer\\Alliance-Logo" }
-local TITLE = { 1.0, 1.0, 1.0 }
-local TITLE_HOVER = { 1.0, 0.96, 0.72 }
+local CREST = Styles.ASSETS.CREST
+local TITLE = Styles.COLORS.HEADER_TITLE
+local TITLE_HOVER = Styles.COLORS.HEADER_TITLE_HOVER
 
 -- ----------------------------------------------------------------------------
 -- 3. Module / Mixin / UI Definitions
@@ -46,7 +45,7 @@ function PageHeader:Create(page, onClick, onTooltip)
     button:SetFrameLevel(medallion:GetFrameLevel() + 10)
     button:RegisterForClicks("LeftButtonUp")
     button:SetScript("OnClick", function()
-        PlaySound(Styles.SOUNDS.CLICK)
+        ns.GameApi:PlaySound("SELECT")
         onClick()
     end)
     button:SetScript("OnEnter", function(b)
@@ -74,7 +73,7 @@ function PageHeader:Create(page, onClick, onTooltip)
 
     local meta = page:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     meta:SetJustifyH("LEFT")
-    meta:SetTextColor(0.82, 0.72, 0.52)
+    Styles:TextColor(meta, "HEADER_META")
     header.meta = meta
     header:AnchorText(page, -12)
 

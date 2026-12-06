@@ -5,36 +5,33 @@
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local CreateFrame = CreateFrame
 local Mixin = Mixin
 local GameTooltip = GameTooltip
 local InCombatLockdown = InCombatLockdown
-local PlaySound = PlaySound
 local Constants = ns.Constants
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+local Styles = ns.UI.Styles
 
 --- Applies the native dark keybind box backdrop matching Blizzard's Keybindings UI.
 local function applyKeybindBackdrop(button)
-    if not button.SetBackdrop then
-        return
-    end
     button:SetBackdrop({
-        bgFile = Constants.ASSETS.WHITE_8X8,
-        edgeFile = Constants.ASSETS.TOOLTIP_BORDER,
+        bgFile = Styles.ASSETS.WHITE_8X8,
+        edgeFile = Styles.ASSETS.TOOLTIP_BORDER,
         edgeSize = 10,
         insets = { left = 2, right = 2, top = 2, bottom = 2 },
     })
-    button:SetBackdropColor(0.085, 0.066, 0.074, 1)
-    button:SetBackdropBorderColor(0.46, 0.45, 0.43, 1)
+    button:SetBackdropColor(Styles:Color("KEYBIND_FILL"))
+    button:SetBackdropBorderColor(Styles:Color("KEYBIND_BORDER"))
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local KeybindButtonMixin = {}
 
@@ -77,24 +74,23 @@ function KeybindButtonMixin:StopCapture()
     self.isCapturing = false
     self.pendingBind = nil
     self:EnableKeyboard(false)
-    if self.SetPropagateKeyboardInput then
-        pcall(self.SetPropagateKeyboardInput, self, true)
+    -- Keyboard propagation can't change in combat; with the keyboard off it no longer matters
+    if not InCombatLockdown() then
+        self:SetPropagateKeyboardInput(true)
     end
     self:Refresh()
 end
 
 function KeybindButtonMixin:OnClick(mouseButton)
-    if InCombatLockdown and InCombatLockdown() then
-        if _G.JournalBase then
-            _G.JournalBase:Print("Cannot change keybindings while in combat.")
-        end
+    if InCombatLockdown() then
+        ns.GameApi:ShowCombatError()
         return
     end
 
     if mouseButton == "RightButton" then
         local ok, err = ns.KeybindManager:ClearBindings()
-        if not ok and err and _G.JournalBase then
-            _G.JournalBase:Print(err)
+        if not ok and err then
+            ns.Core:Print(err)
         end
         self:StopCapture()
         return
@@ -108,9 +104,7 @@ function KeybindButtonMixin:OnClick(mouseButton)
     self.isCapturing = true
     self.pendingBind = nil
     self:EnableKeyboard(true)
-    if self.SetPropagateKeyboardInput then
-        self:SetPropagateKeyboardInput(false)
-    end
+    self:SetPropagateKeyboardInput(false)
     self:Refresh()
 end
 
@@ -136,28 +130,25 @@ function KeybindButtonMixin:OnKeyUp(key)
     end
     local combo = self.pendingBind.combo
     local ok, err = ns.KeybindManager:BindKey(combo)
-    if not ok and err and _G.JournalBase then
-        _G.JournalBase:Print(err)
-    elseif PlaySound then
-        PlaySound(Constants.SOUNDS.CHECKBOX_ON)
+    if not ok and err then
+        ns.Core:Print(err)
+    else
+        ns.GameApi:PlaySound("CHECKBOX_ON")
     end
     self:StopCapture()
 end
 
 function KeybindButtonMixin:OnEnter()
-    if not GameTooltip then
-        return
-    end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Toggle Journal Keybind", 1.0, 0.82, 0.0)
-    GameTooltip:AddLine("Left-Click to bind a key.\nRight-Click to clear the binding.\nPress ESC to cancel.", 1.0, 1.0, 1.0, true)
+    Styles:TooltipLine(GameTooltip, "Toggle Journal Keybind", "GOLD")
+    Styles:TooltipLine(GameTooltip, "<Left-click to bind a key>", "TOOLTIP_HINT")
+    Styles:TooltipLine(GameTooltip, "<Right-click to clear the binding>", "TOOLTIP_HINT")
+    Styles:TooltipLine(GameTooltip, "Press Escape to cancel.", "WHITE")
     GameTooltip:Show()
 end
 
 function KeybindButtonMixin:OnLeave()
-    if GameTooltip then
-        GameTooltip:Hide()
-    end
+    GameTooltip:Hide()
 end
 
 --- Updates the button text and border color to reflect the current binding state.
@@ -165,22 +156,16 @@ function KeybindButtonMixin:Refresh()
     local boundText = ns.KeybindManager:GetCurrentBindingText()
     if self.isCapturing then
         self.Text:SetText("Press a key...")
-        self.Text:SetTextColor(1.0, 0.82, 0.0)
-        if self.SetBackdropBorderColor then
-            self:SetBackdropBorderColor(0.95, 0.85, 0.35, 1)
-        end
+        Styles:TextColor(self.Text, "GOLD")
+        self:SetBackdropBorderColor(Styles:Color("KEYBIND_BORDER_ACTIVE"))
     elseif boundText then
         self.Text:SetText(boundText)
-        self.Text:SetTextColor(1.0, 1.0, 1.0)
-        if self.SetBackdropBorderColor then
-            self:SetBackdropBorderColor(0.46, 0.45, 0.43, 1)
-        end
+        Styles:TextColor(self.Text, "WHITE")
+        self:SetBackdropBorderColor(Styles:Color("KEYBIND_BORDER"))
     else
         self.Text:SetText("Not Bound")
-        self.Text:SetTextColor(0.55, 0.54, 0.52)
-        if self.SetBackdropBorderColor then
-            self:SetBackdropBorderColor(0.46, 0.45, 0.43, 1)
-        end
+        Styles:TextColor(self.Text, "KEYBIND_UNBOUND")
+        self:SetBackdropBorderColor(Styles:Color("KEYBIND_BORDER"))
     end
 end
 
@@ -197,7 +182,7 @@ function KeybindButton:Create(parent)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.KeybindButton = KeybindButton
 

@@ -16,18 +16,31 @@ local C_Spell = C_Spell
 local DataStore = ns.DataStore
 
 -- ----------------------------------------------------------------------------
--- 2. Store Definition
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+-- (None required)
+
+-- ----------------------------------------------------------------------------
+-- 3. Module / Mixin / UI Definitions
+-- ----------------------------------------------------------------------------
+-- Store Definition
 DataStore.StoreBase:New({
     name = "AbilityStore",
     kind = "Ability",
     liveName = "spell",
     fields = {
-        npcIDs       = { type = "table",  list = true, links = "NpcStore", comment = "NPCs that use it, when not tied to one encounter." },
+        npcIDs       = { type = "table",  list = true, links = "NpcStore",
+            comment = "NPCs that use it, when not tied to one encounter." },
         icon         = { type = "number", live = true, comment = "Icon file ID." },
         description  = { type = "string", live = true, comment = "The spell's tooltip text." },
+        classes      = { type = "table",  list = true,
+            comment = "Classes that learn it (from the class quests that reward it)." },
+        learned      = { type = "boolean", comment = "A quest reward the player learns (not one cast on them)." },
+        tradeskill   = { type = "boolean", comment = "A profession recipe or skill." },
+        professionID = { type = "number", comment = "Its profession's skill line (client SkillLineAbility)." },
+        professionTraining = { type = "boolean",
+            comment = "A profession rank or specialization (Armorsmith), not a recipe (client SkillLineAbility)." },
         -- Reserved for player abilities
-        classes      = { type = "table",  list = true, comment = "Reserved: classes that learn it." },
         trainerLevel = { type = "number", comment = "Reserved: level it's learned at." },
     },
     live = {
@@ -40,3 +53,8 @@ DataStore.StoreBase:New({
         end,
     },
 })
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

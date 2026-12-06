@@ -1,9 +1,10 @@
 -- ============================================================================
 -- Adventure Journal - Core/UI/Blocks/SlabButton.lua
 -- The slab behind list buttons: drop shadow, dark rim, parchment fill and 1px
--- bevel edges, with a hover light and a selected state. Three variants: the
--- encounter list's warm parchment, the quest list's pale parchment, and the
--- questline banner (pale, no selection glow).
+-- bevel edges, with a hover light and a selected state. Four variants: the
+-- encounter list's warm parchment, the quest list's pale parchment, the
+-- questline banner (pale, no selection glow), and the item rows' renown plate
+-- (the game's art cropped to the button, over a dark backing).
 -- ============================================================================
 local addonName, ns = ...
 
@@ -16,27 +17,33 @@ local ipairs = ipairs
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 local Styles = ns.UI.Styles
-local PARCHMENT = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal"
-local PALE_PARCHMENT = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal-Desaturated"
-local RIM = { 0.12, 0.09, 0.06, 0.95 }
-local RIM_SELECTED = { 0.85, 0.65, 0.20, 1.0 }
+local ASSETS = Styles.ASSETS
+local COLORS = Styles.COLORS
+local RIM = COLORS.SLAB_RIM
+local RIM_SELECTED = COLORS.SLAB_RIM_SELECTED
 
--- fill: art and tint; fillSelected: tint when selected; rimSelects: the rim turns gold when selected;
+-- fill: art and tint (`fillArt`: AtlasArt's `{ atlas, trim }` cropped to the button instead, over a dark backing);
+-- fillSelected: tint when selected; rimSelects: the rim turns gold when selected;
 -- glow: selection glow color (none for banners); rightShadow: the right bevel edge
 local VARIANTS = {
     encounter = {
-        fill = PARCHMENT, fillColor = { 0.85, 0.75, 0.60, 0.90 }, fillSelected = { 1.0, 0.92, 0.72, 1.0 },
-        rightShadow = { 0.05, 0.04, 0.02, 0.95 }, glow = { 0.85, 0.62, 0.18, 0.24 }, pushText = true,
+        fill = ASSETS.PARCHMENT, fillColor = COLORS.SLAB_ENCOUNTER_FILL, fillSelected = COLORS.SLAB_ENCOUNTER_SELECTED,
+        rightShadow = COLORS.SLAB_ENCOUNTER_RIGHT, glow = COLORS.SLAB_ENCOUNTER_GLOW, pushText = true,
     },
     quest = {
-        fill = PALE_PARCHMENT, fillColor = { 1.0, 1.0, 1.0, 1.0 }, fillUnselected = { 0.88, 0.86, 0.82, 0.95 },
-        fillSelected = { 1.0, 0.96, 0.85, 1.0 }, rimSelects = true,
-        rightShadow = { 0.04, 0.03, 0.02, 0.95 }, glow = { 0.85, 0.62, 0.18, 0.28 },
+        fill = ASSETS.PALE_PARCHMENT, fillColor = COLORS.SLAB_PALE_FILL, fillUnselected = COLORS.SLAB_PALE_UNSELECTED,
+        fillSelected = COLORS.SLAB_PALE_SELECTED, rimSelects = true,
+        rightShadow = COLORS.SLAB_PALE_RIGHT, glow = COLORS.SLAB_QUEST_GLOW,
+    },
+    item = {
+        fillArt = ASSETS.RENOWN_PLATE, fillColor = COLORS.WHITE, fillSelected = COLORS.WHITE,
+        rimSelects = true,
+        rightShadow = COLORS.SLAB_PALE_RIGHT, glow = COLORS.SLAB_QUEST_GLOW,
     },
     banner = {
-        fill = PALE_PARCHMENT, fillColor = { 0.88, 0.86, 0.82, 0.95 }, fillUnselected = { 0.88, 0.86, 0.82, 0.95 },
-        fillSelected = { 1.0, 0.96, 0.85, 1.0 }, rimSelects = true,
-        rightShadow = { 0.04, 0.03, 0.02, 0.95 },
+        fill = ASSETS.PALE_PARCHMENT, fillColor = COLORS.SLAB_PALE_UNSELECTED,
+        fillUnselected = COLORS.SLAB_PALE_UNSELECTED, fillSelected = COLORS.SLAB_PALE_SELECTED, rimSelects = true,
+        rightShadow = COLORS.SLAB_PALE_RIGHT,
     },
 }
 
@@ -49,7 +56,7 @@ local function flat(btn, layer, sublevel, inset, color)
     local tex = btn:CreateTexture(nil, layer, nil, sublevel)
     tex:SetPoint("TOPLEFT", btn, "TOPLEFT", inset, -inset)
     tex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -inset, inset)
-    tex:SetTexture(Styles.ASSETS.WHITE_8X8)
+    tex:SetTexture(ASSETS.WHITE_8X8)
     if color then
         tint(tex, color)
     end
@@ -59,7 +66,7 @@ end
 --- A 1px bevel edge along one side, inset 1px.
 local function edge(btn, side, color)
     local tex = btn:CreateTexture(nil, "BACKGROUND", nil, -2)
-    tex:SetTexture(Styles.ASSETS.WHITE_8X8)
+    tex:SetTexture(ASSETS.WHITE_8X8)
     tint(tex, color)
     if side == "top" or side == "bottom" then
         local y = side == "top" and -1 or 1
@@ -82,26 +89,38 @@ end
 -- ----------------------------------------------------------------------------
 local SlabButton = {}
 
---- Dresses `btn` as a slab of `variant` ("encounter", "quest" or "banner"). Sets `btn.slab`:
---- `{ variant, shadow, rim, fill, glow, hover, parts }`; `parts` lists every texture of the slab.
-function SlabButton:Style(btn, variant)
+--- Dresses `btn` (already sized) as a slab of `variant` ("encounter", "quest", "item" or "banner"). Sets `btn.slab`:
+--- `{ variant, shadow, rim, fill, glow, hover, parts }`; `parts` lists every texture of the slab. `art` (optional,
+--- AtlasArt's `{ atlas, mode, trim }`) replaces an art-filled variant's own art.
+function SlabButton:Style(btn, variant, art)
     local v = VARIANTS[variant]
     local slab = { variant = variant }
-    slab.shadow = flat(btn, "BACKGROUND", -5, -1, { 0.02, 0.02, 0.01, 0.60 })
-    slab.rim = flat(btn, "BACKGROUND", -4, 0, RIM)
+    slab.shadow = flat(btn, "BACKGROUND", -6, -1, COLORS.SLAB_SHADOW)
+    slab.rim = flat(btn, "BACKGROUND", -5, 0, RIM)
     slab.fill = btn:CreateTexture(nil, "BACKGROUND", nil, -3)
     slab.fill:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
     slab.fill:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
-    slab.fill:SetTexture(v.fill)
+    if v.fillArt then
+        slab.backing = flat(btn, "BACKGROUND", -4, 1, COLORS.SLAB_BACKING)
+        art = art or v.fillArt
+        if not ns.UI.Blocks.AtlasArt:Apply(slab.fill, art, btn:GetWidth() - 2, btn:GetHeight() - 2) then
+            slab.fill:SetTexture(ASSETS.MISSING_ICON)
+        end
+    else
+        slab.fill:SetTexture(v.fill)
+    end
     tint(slab.fill, v.fillColor)
     slab.parts = { slab.shadow, slab.rim, slab.fill,
-        edge(btn, "top", { 0.56, 0.44, 0.26, 0.70 }), edge(btn, "left", { 0.48, 0.38, 0.22, 0.60 }),
-        edge(btn, "bottom", { 0.04, 0.03, 0.02, 0.95 }), edge(btn, "right", v.rightShadow) }
+        edge(btn, "top", COLORS.SLAB_EDGE_TOP), edge(btn, "left", COLORS.SLAB_EDGE_LEFT),
+        edge(btn, "bottom", COLORS.SLAB_EDGE_BOTTOM), edge(btn, "right", v.rightShadow) }
+    if slab.backing then
+        slab.parts[#slab.parts + 1] = slab.backing
+    end
     if v.glow then
         slab.glow = flat(btn, "ARTWORK", 1, 1, v.glow)
         slab.glow:Hide()
     end
-    slab.hover = flat(btn, "HIGHLIGHT", nil, 1, { 0.95, 0.80, 0.35, 0.18 })
+    slab.hover = flat(btn, "HIGHLIGHT", nil, 1, COLORS.SLAB_HOVER)
     slab.hover:SetBlendMode("ADD")
     slab.parts[#slab.parts + 1] = slab.hover
     if v.pushText then

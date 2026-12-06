@@ -2,60 +2,45 @@
 -- Adventure Journal - Core/UI/InstanceBook/RightPage.lua
 -- An instance book's right page: the overview, an encounter with its loot (loot
 -- sets under their own headers), the whole instance's loot, or the selected
--- quest (from the Quests tab's composer). Text comes from the templates.
+-- quest (from the quest composer). Text comes from the templates.
 -- ============================================================================
 local addonName, ns = ...
-local addonNs = ns
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
-local string = string
 local strfind = strfind
 local strlower = strlower
-local UnitLevel = UnitLevel
-local Blocks = ns.UI.Blocks
-local Access = ns.Data.InstanceAccess
+local unpack = unpack
+local InstanceAccess = ns.Data.InstanceAccess
+local ItemAccess = ns.Data.ItemAccess
 local Search = ns.Search
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
--- The boss list's groups in list order (InstanceAccess:GroupEncounters)
-local ENCOUNTER_GROUPS = { "event", "boss", "rare", "minor", "challenge" }
+-- (None required)
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local InstanceBook = ns.UI.InstanceBook
 
 --- The instance's entrance for the Show on Map button ({ uiMapID, x, y, name }), or nil when the button
 --- shouldn't show: no entrance, the setting is off, or the player is below (or outside) the level range.
 function InstanceBook:MapEntrance(d)
-    local entrance = d and Access:GetEntrance(d)
+    local entrance = d and InstanceAccess:GetEntrance(d)
     if not (entrance and entrance.uiMapID) then
         return nil
     end
-    local setting = self:Setting("mapButton")
-    if setting == "disabled" then
-        return nil
-    elseif setting == "always" then
-        return entrance
-    end
-    local playerLevel = UnitLevel("player") or 1
-    local minLevel, maxLevel = d.minLevel or 1, d.maxLevel or 60
-    if setting == "min_level" then
-        return playerLevel >= minLevel and entrance or nil
-    elseif setting == "bracket" then
-        return (playerLevel >= minLevel and playerLevel <= maxLevel) and entrance or nil
-    end
-    return entrance
+    local setting = ns.Settings:Get("map_icons", self.template.mapIcons)
+    return InstanceAccess:IsEntranceShown(setting, d.minLevel, d.maxLevel) and entrance or nil
 end
 
 --- Renders the Right Page based on whether a boss is selected and which right-side tab is active.
 function InstanceBook:RefreshRightPage()
-    local d = self.currentDungeon
+    local d = self.currentInstance
     if not d or not self.frame then
         return
     end
@@ -80,7 +65,7 @@ function InstanceBook:RefreshRightPage()
             self.detailScroll:SetPoint("BOTTOMRIGHT", self.rightPage, "BOTTOMRIGHT", -24, 8)
             self.detailScroll:SetVerticalScroll(0)
             self.detailScroll:Show()
-            self:RenderDungeonItemDrops(d)
+            self:RenderInstanceItemDrops(d)
             return
         elseif self.activeRightTab == "quests" then
             -- Quests: the list is on the left page; the selected quest here
@@ -111,6 +96,7 @@ function InstanceBook:RefreshRightPage()
             lore = self:T("comingSoon")
         end
         self.overview:Show(d, self:MapEntrance(d), lore, {
+            button = self:T("mapButton"), title = self:T("mapButtonTitle"),
             named = self:T("mapEntrance"), unnamed = self:T("mapEntranceUnnamed"),
         })
         return
@@ -126,7 +112,8 @@ function InstanceBook:RefreshRightPage()
 
     local description = ns.Templates.Resolver:Slot(self.template, "encounter.description", boss, "EncounterStore",
         boss.key)
-    self.encounterDetail:Show(boss, d, self:Setting("showColor") == true, description, self:EncounterIcon(boss))
+    self.encounterDetail:Show(boss, self:Setting("showBossDifficultyColor") == true, description,
+        self:EncounterIcon(boss), { unnamed = self:T("unnamedBoss"), levelWords = self:LevelWords() })
 
     -- 4. Clean Scrollable Container under Divider
     self.detailScroll:ClearAllPoints()
@@ -141,7 +128,12 @@ end
 --- Draws loot entries (`{ itemID, source }`) in the loot list, then `sets` (`{ { title, entries } }`, each under its
 --- own header); while searching (`filterByItem`), only items matching the search, or whose source matches it.
 function InstanceBook:RenderCategorizedDropEntries(entries, filterByItem, parsedQuery, q, emptyText, sets)
-    self.questList:Hide()
+    self.instanceQuestList:Hide()
+    for _, list in ipairs({ entries, unpack(sets or {}) }) do
+        for _, entry in ipairs(list.entries or list) do
+            entry.item = ItemAccess:GetItem(entry.itemID)
+        end
+    end
     local filter
     if filterByItem then
         filter = function(entry)
@@ -151,11 +143,16 @@ function InstanceBook:RenderCategorizedDropEntries(entries, filterByItem, parsed
             return entry.source ~= nil and q ~= "" and strfind(strlower(entry.source), q, 1, true) ~= nil
         end
     end
+    local categories = {}
+    for i, category in ipairs(self.template.lootCategories) do
+        categories[i] = { id = category.id, title = self:T(category.title) }
+    end
     self.lootList:Render(entries, {
         filter = filter,
         emptyText = emptyText or self:T("noLoot"),
         noMatchText = self:T("noLootMatches", self.searchQuery or ""),
-        categories = self.template.lootCategories,
+        categories = categories,
+        itemWords = self:ItemWords(),
         sets = sets,
     })
 end
@@ -166,7 +163,7 @@ end
 function InstanceBook:RenderItemDrops(d, boss)
     local dropIDs = boss.baseItemIDs or boss.itemIDs or {}
 
-    local q = (type(self.searchQuery) == "string" and strlower(self.searchQuery:match("^%s*(.-)%s*$") or "")) or ""
+    local q = InstanceAccess:BookQuery(d, self.searchQuery)
     local parsedQuery = (q ~= "") and Search:Parse(q) or nil
     local isMultiConstraint = Search:IsMultiConstraint(parsedQuery)
     local bossNameMatches = (not isMultiConstraint) and (boss.name and strfind(strlower(boss.name), q, 1, true))
@@ -193,25 +190,22 @@ end
 --- Draws every item across the whole instance (`d`) by category, each with the encounters (or Zone Drops) it
 --- drops from under it.
 --- @param d table
-function InstanceBook:RenderDungeonItemDrops(d)
-    local showMinor = self:Setting("showMinor") == true
-    local showEventBosses = self:Setting("showEvents")
-    local showDungeonSetChallenges = self:Setting("showChallenges") == true
+function InstanceBook:RenderInstanceItemDrops(d)
+    local showMinor = self:Setting("showMinorMonsters") == true
+    local showChallenges = self:Setting("showChallenges") == true
 
-    local q = (type(self.searchQuery) == "string" and strlower(self.searchQuery:match("^%s*(.-)%s*$") or "")) or ""
+    local q = InstanceAccess:BookQuery(d, self.searchQuery)
     local parsedQuery = (q ~= "") and Search:Parse(q) or nil
     local isSearching = (q ~= "")
 
-    local groups = Access:GroupEncounters(d, {
-        isSearching = isSearching, showMinor = showMinor, showChallenges = showDungeonSetChallenges,
-        eventSetting = showEventBosses, hideIncomplete = self:HidesIncomplete(),
+    local groups = InstanceAccess:SectionEncounters(d, {
+        isSearching = isSearching, showMinor = showMinor, showChallenges = showChallenges,
+        hideIncomplete = self:HidesIncomplete(),
     })
 
     local orderedSources = {}
-    for _, kind in ipairs(ENCOUNTER_GROUPS) do
-        for _, b in ipairs(groups[kind]) do
-            orderedSources[#orderedSources + 1] = { label = b.name, itemIDs = b.itemIDs }
-        end
+    for _, b in ipairs(self:SectionedEncounters(groups)) do
+        orderedSources[#orderedSources + 1] = { label = b.name, itemIDs = b.itemIDs }
     end
     orderedSources[#orderedSources + 1] = { label = self:T("zoneDrops"), itemIDs = d.zoneItemIDs }
 
@@ -241,6 +235,6 @@ function InstanceBook:RenderDungeonItemDrops(d)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 -- (Adds methods to ns.UI.InstanceBook)

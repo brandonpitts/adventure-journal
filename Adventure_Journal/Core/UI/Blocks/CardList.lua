@@ -2,9 +2,9 @@
 -- Adventure Journal - Core/UI/Blocks/CardList.lua
 -- A scrolling list of picture cards (StoneCard), one per entry, in one of
 -- several layouts (columns and card size). A card shows its entry's art, name
--- and a line under it; hovering shows a tooltip the caller fills. Cards can be
--- grouped in sections, each under a header: its title centered between the
--- two halves of the Settings panel's line (Styles.LIST_HEADER).
+-- and a line under it, and in a layout that sizes one, an icon in a medallion
+-- left of them; hovering shows a tooltip the caller fills. Cards can be
+-- grouped in list groups, each under its header (ListGroupHeader).
 -- ============================================================================
 local addonName, ns = ...
 
@@ -20,42 +20,16 @@ local abs = math.abs
 local setmetatable = setmetatable
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
-local C_Texture = C_Texture
 
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 local Blocks = ns.UI.Blocks
 local Styles = ns.UI.Styles
-local HEADER_HEIGHT = 26 -- a section header: its title with the line on either side
-local SECTION_GAP = 10   -- extra space above every header but the first
-
---- The Settings panel's line across `bar`, fading out evenly at both ends: the atlas fades at its left end only,
---- so the line is that faded half, then the same half mirrored.
-local function fadingLine(bar)
-    local info = C_Texture.GetAtlasInfo(Styles.ASSETS.SECTION_LINE_ATLAS)
-    if not info then
-        return
-    end
-    local file = info.file or info.filename
-    local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    local mid = (l + r) / 2
-    for i = 1, 2 do
-        local piece = bar:CreateTexture(nil, "ARTWORK")
-        piece:SetTexture(file)
-        piece:SetHeight(info.height or 1)
-        if i == 1 then
-            piece:SetTexCoord(l, mid, t, b)
-            piece:SetPoint("LEFT", bar, "LEFT", 0, 0)
-            piece:SetPoint("RIGHT", bar, "CENTER", 0, 0)
-        else
-            piece:SetTexCoord(mid, l, t, b)
-            piece:SetPoint("LEFT", bar, "CENTER", 0, 0)
-            piece:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
-        end
-    end
-end
+local HEADER_HEIGHT = Blocks.ListGroupHeader.HEIGHT
+local GROUP_GAP = 10   -- extra space above every header but the first
+local MEDALLION_X = 12 -- a card's medallion: its ring's distance from the card's left edge
+local MEDALLION_GAP = 10 -- from the ring to the name
 
 -- ----------------------------------------------------------------------------
 -- 3. Module / Mixin / UI Definitions
@@ -65,11 +39,17 @@ CardList.__index = CardList
 
 --- A card list filling `parent`. `options`:
 --- - `geometry`: `{ GAP_X, GAP_Y, START_X, START_Y, SCROLL_TOP_Y, SCROLL_BOTTOM_Y, SCROLL_LEFT_X, SCROLL_RIGHT_X }`
---- - `layouts`: layout key -> `{ columns, width, height, centered, noFade }`
+--- - `layouts`: layout key -> `{ columns, width, height, centered, noFade, icon }` (`icon`: `{ size, ring }`, the
+---   medallion's size on a card; none: no icon)
 --- - `onSelect(entry)`, `onTooltip(entry)` (GameTooltip owned and shown by the list)
 --- - `onRightClick(entry)` (optional): a right-click on a card; the list redraws itself through its owner
 --- - `isMarked(entry)` (optional): true shows the favorite star in the card's top-right corner
 --- - `nameFor(entry)` (optional): the card's name; default `entry.name`
+--- - `isDisabled(entry)` (optional): true greys the card out and it can't be clicked (StoneCard:SetDisabled)
+--- - `iconFor(entry)` (optional): the icon in the card's medallion, in the layouts with an `icon` size;
+---   `eliteFor(entry)` (optional): true puts the elite dragon around it
+--- - `pictureFor(entry)` (optional): an atlas picture for the card (`{ atlas, mode }`, AtlasArt) instead of the
+---   entry's loading screen; nil, or an atlas the client lacks, falls back to the loading screen (or missing art)
 function CardList:Create(parent, options)
     local list = setmetatable({ options = options, pools = {} }, CardList)
     local g = options.geometry
@@ -105,6 +85,9 @@ function CardList:Card(index, layoutKey)
         card.subText:SetPoint("RIGHT", card, "RIGHT", -16, 0)
         card.subText:SetWordWrap(false)
     end
+    if layout.icon and self.options.iconFor then
+        self:AddMedallion(card, layout.icon)
+    end
     local function showTooltip(c)
         if c.entry then
             GameTooltip:SetOwner(c, "ANCHOR_RIGHT")
@@ -117,7 +100,7 @@ function CardList:Card(index, layoutKey)
         card:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     end
     card:SetScript("OnClick", function(c, button)
-        PlaySound(Styles.SOUNDS.CLICK)
+        ns.GameApi:PlaySound("SELECT")
         if not c.entry then
             return
         end
@@ -143,7 +126,25 @@ function CardList:Card(index, layoutKey)
     return card
 end
 
---- A section header (pooled): its title over the Settings panel's line.
+--- Puts a medallion (`icon`: `{ size, ring }`) at `card`'s left, its ring clear of the frame's edge, and starts
+--- the name right of it; hovering the card lights it.
+function CardList:AddMedallion(card, icon)
+    local overhang = (icon.ring - icon.size) / 2
+    local medallion = Blocks.Medallion:Create(card, icon.size, icon.ring)
+    medallion:SetPoint("LEFT", card, "LEFT", MEDALLION_X + overhang, 0)
+    card.medallion = medallion
+    card.nameText:ClearAllPoints()
+    card.nameText:SetPoint("BOTTOMLEFT", medallion, "RIGHT", overhang + MEDALLION_GAP, 1)
+    card.nameText:SetPoint("RIGHT", card, "RIGHT", -16, 0)
+    card:HookScript("OnEnter", function(c)
+        Blocks.Medallion:SetHighlighted(medallion, c:IsEnabled())
+    end)
+    card:HookScript("OnLeave", function()
+        Blocks.Medallion:SetHighlighted(medallion, false)
+    end)
+end
+
+--- A list group header (pooled).
 function CardList:Header(index)
     self.headers = self.headers or {}
     local header = self.headers[index]
@@ -151,38 +152,16 @@ function CardList:Header(index)
         header:Show()
         return header
     end
-    header = CreateFrame("Frame", nil, self.child)
-    header:SetHeight(HEADER_HEIGHT)
-    -- The title centered on one line, the line split in half on either side of it
-    local style = Styles.LIST_HEADER
-    local title = header:CreateFontString(nil, "OVERLAY", style.font)
-    local path, size = title:GetFont()
-    title:SetFont(path, style.size or size, style.flags)
-    title:SetPoint("CENTER", header, "CENTER", 0, 0)
-    title:SetShadowColor(0, 0, 0, 1)
-    title:SetShadowOffset(1, -1)
-    header.title = title
-    for _, side in ipairs({ "left", "right" }) do
-        local bar = CreateFrame("Frame", nil, header)
-        bar:SetHeight(HEADER_HEIGHT)
-        if side == "left" then
-            bar:SetPoint("LEFT", header, "LEFT", 0, 0)
-            bar:SetPoint("RIGHT", title, "LEFT", -style.gap, 0)
-        else
-            bar:SetPoint("LEFT", title, "RIGHT", style.gap, 0)
-            bar:SetPoint("RIGHT", header, "RIGHT", 0, 0)
-        end
-        fadingLine(bar)
-    end
+    header = Blocks.ListGroupHeader:Create(self.child)
     self.headers[index] = header
     return header
 end
 
---- Draws `sections` (`{ { title, entries } }`, `title` nil for none) in `layoutKey`, each under its header, the
+--- Draws `listGroups` (`{ { title, entries } }`, `title` nil for none) in `layoutKey`, each under its header, the
 --- cards of each starting a new row. `lineFor(entry, layout)` gives each card's second line; `showMissingArt`
 --- false leaves a card without art plain black (no question mark); `cropFor(entry)` gives a card's crop center
 --- (StoneCard:CropPicture), nil for the standard crop.
-function CardList:Render(sections, layoutKey, lineFor, showMissingArt, cropFor)
+function CardList:Render(listGroups, layoutKey, lineFor, showMissingArt, cropFor)
     local g = self.options.geometry
     local layout = self.options.layouts[layoutKey]
     for _, pool in pairs(self.pools) do
@@ -195,17 +174,17 @@ function CardList:Render(sections, layoutKey, lineFor, showMissingArt, cropFor)
     end
     local cols, index, headers, y = layout.columns, 0, 0, g.START_Y
     local width = cols * layout.width + (cols - 1) * g.GAP_X
-    for s, section in ipairs(sections) do
-        if section.title and #section.entries > 0 then
+    for n, listGroup in ipairs(listGroups) do
+        if listGroup.title and #listGroup.entries > 0 then
             headers = headers + 1
             local header = self:Header(headers)
             header:ClearAllPoints()
-            header:SetPoint("TOPLEFT", self.child, "TOPLEFT", g.START_X, y - (s > 1 and SECTION_GAP or 0))
+            header:SetPoint("TOPLEFT", self.child, "TOPLEFT", g.START_X, y - (n > 1 and GROUP_GAP or 0))
             header:SetWidth(width)
-            header.title:SetText(section.title)
-            y = y - HEADER_HEIGHT - (s > 1 and SECTION_GAP or 0) - g.GAP_Y
+            header.title:SetText(listGroup.title)
+            y = y - HEADER_HEIGHT - (n > 1 and GROUP_GAP or 0) - g.GAP_Y
         end
-        for i, entry in ipairs(section.entries) do
+        for i, entry in ipairs(listGroup.entries) do
             index = index + 1
             local card = self:Card(index, layoutKey)
             card.entry = entry
@@ -217,16 +196,48 @@ function CardList:Render(sections, layoutKey, lineFor, showMissingArt, cropFor)
             local name = (self.options.nameFor and self.options.nameFor(entry)) or entry.name or ""
             card.nameText:SetText(card.upperName and name:upper() or name)
             card.subText:SetText(lineFor(entry, layout))
-            Blocks.StoneCard:SetInstancePicture(card, entry, showMissingArt ~= false, cropFor and cropFor(entry))
+            local picture = self.options.pictureFor and self.options.pictureFor(entry)
+            if not (picture and self:ShowAtlasPicture(card, picture)) then
+                Blocks.StoneCard:SetInstancePicture(card, entry, showMissingArt ~= false, cropFor and cropFor(entry))
+            end
+            if card.medallion then
+                Blocks.Medallion:SyncRing(card.medallion)
+                Blocks.Medallion:SetIcon(card.medallion, self.options.iconFor(entry))
+                local elite = self.options.eliteFor and self.options.eliteFor(entry)
+                Blocks.Medallion:SetDragon(card.medallion, elite and "elite" or nil)
+            end
             if card.favoriteStar then
                 Blocks.StoneCard:ShowFavoriteStar(card, self.options.isMarked(entry) == true)
             end
+            local disabled = self.options.isDisabled and self.options.isDisabled(entry) == true
+            Blocks.StoneCard:SetDisabled(card, disabled)
+            if card.medallion then
+                card.medallion.icon:SetDesaturated(disabled)
+            end
         end
-        y = y - ceil(#section.entries / cols) * (layout.height + g.GAP_Y)
+        y = y - ceil(#listGroup.entries / cols) * (layout.height + g.GAP_Y)
     end
     local height = max(abs(g.START_Y) + layout.height + g.GAP_Y, abs(y)) + 12
     self.child:SetHeight(max(1, height))
     ns.UI.ScrollFrame:UpdateBar(self.scroll, height)
+end
+
+--- Shows `picture` (AtlasArt) in `card`'s window at its own brightness (CARD_ATLAS_ART), or with `picture.tint`
+--- (a Styles color name) drawn in grey, then colored (over its own colors with `picture.keepColors`). False when the
+--- client lacks the atlas.
+function CardList:ShowAtlasPicture(card, picture)
+    card.window:SetDesaturated(false)
+    local w, h = Blocks.StoneCard:WindowSize(card)
+    if not Blocks.AtlasArt:Apply(card.window, picture, w, h) then
+        return false
+    end
+    if card.window.missingIcon then
+        card.window.missingIcon:Hide()
+    end
+    card.window:Show()
+    card.window:SetDesaturated(picture.tint ~= nil and not picture.keepColors)
+    Styles:Tint(card.window, picture.tint or "CARD_ATLAS_ART")
+    return true
 end
 
 function CardList:Show()

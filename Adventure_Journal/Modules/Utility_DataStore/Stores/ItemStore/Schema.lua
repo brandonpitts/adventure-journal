@@ -17,7 +17,7 @@ local C_Item = C_Item
 local DataStore = ns.DataStore
 
 -- ----------------------------------------------------------------------------
--- 2. Private File Helpers
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 -- GetItemInfoInstant answers without loading: id, type, subtype, equipLoc, icon, classID, subclassID
 local function instant(index)
@@ -34,22 +34,43 @@ local function loaded(index)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Store Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
+-- Store Definition
 DataStore.StoreBase:New({
     name = "ItemStore",
     kind = "Item",
     liveName = "item",
     existsKind = "item",
     fields = {
-        stats   = { type = "table", list = true, comment = "Stat keys generated from the client's tooltip (never hand-written)." },
-        traits  = { type = "table", list = true, comment = "Effect and binding keys from the tooltip (on-use, bop, ...), generated like stats." },
-        classes = { type = "table", list = true, comment = "Class restriction printed on the item, generated from the tooltip." },
+        stats   = { type = "table", list = true,
+            comment = "Stat keys generated from the client's tooltip (never hand-written)." },
+        traits  = { type = "table", list = true,
+            comment = "Effect and binding keys from the tooltip (on-use, bop, ...), generated like stats." },
+        classes = { type = "table", list = true,
+            comment = "Class restriction printed on the item, generated from the tooltip." },
+        itemIDs = { type = "table", list = true, links = "ItemStore",
+            comment = "What it holds when opened (a box of set pieces)." },
+        soldBy  = { type = "table", list = true, links = "NpcStore",
+            comment = "The NPCs that sell it (vendors), from an addon intake." },
+        shopPack = { type = "string",
+            comment = "The smallest Blizzard Shop pack that includes it (\"Skyborne Heroic Pack\"); the larger "
+                .. "packs include it too. Hand-kept, from the shop's or a guide's list of each pack." },
+        requiresReputation = { type = "table",
+            comment = "The reputation it takes to buy or use it: { factionID, min }, min in points from Neutral "
+                .. "as quests count it (3000 Friendly .. 42000 Exalted), from the client's item table." },
+        requiredRank = { type = "number",
+            comment = "The PvP rank it takes to buy or use it, generated from the client's item table." },
+        itemSet = { type = "string",
+            comment = "The item set it belongs to (\"Feralheart Raiment\"), generated from the in-game tooltip." },
         icon          = { type = "number", live = true, comment = "Icon file ID (instant)." },
         equipLoc      = { type = "string", live = true, comment = "Equip slot token (instant)." },
-        classID       = { type = "number", live = true, comment = "Item class ID (instant); 12 is quest, 9 is recipe." },
+        classID       = { type = "number", live = true,
+            comment = "Item class ID (instant); 12 is quest, 9 is recipe." },
         subclassID    = { type = "number", live = true, comment = "Item subclass ID (instant)." },
-        quality       = { type = "number", live = true, comment = "Quality (after load)." },
+        quality       = { type = "number",
+            comment = "Quality, generated from the in-game item probe, else the client's ItemSparse table (0 poor ... "
+                .. "5 legendary)." },
         itemLevel     = { type = "number", live = true, comment = "Item level (after load)." },
         requiredLevel = { type = "number", live = true, comment = "Required level (after load)." },
     },
@@ -58,8 +79,12 @@ DataStore.StoreBase:New({
         equipLoc = instant(4),
         classID = instant(6),
         subclassID = instant(7),
-        quality = loaded(3),
         itemLevel = loaded(4),
         requiredLevel = loaded(5),
     },
 })
+
+-- ----------------------------------------------------------------------------
+-- 4. Namespace Attachment / Registration
+-- ----------------------------------------------------------------------------
+-- (None required)

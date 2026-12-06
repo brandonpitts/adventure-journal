@@ -15,9 +15,10 @@ local setmetatable = setmetatable
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+local Styles = ns.UI.Styles
 local Blocks = ns.UI.Blocks
 local MEDALLION_BOTTOM = 6 + 44 -- the medallion's offset plus its height with ring
-local LORE = { 0.92, 0.86, 0.72 }
+local LORE = Styles.COLORS.LORE
 
 -- ----------------------------------------------------------------------------
 -- 3. Module / Mixin / UI Definitions
@@ -59,17 +60,18 @@ function EncounterDetail:Create(page, width)
     return detail
 end
 
---- Shows `boss` (an encounter view) of `instance`, with `description` under its name (nil leaves it blank) and
---- `icon` in the medallion when it has no portrait.
-function EncounterDetail:Show(boss, instance, useDifficultyColor, description, icon)
+--- Shows `boss` (an encounter view), with `description` under its name (nil leaves it blank) and `icon` in the
+--- medallion when it has no portrait. `text`: `{ unnamed (a boss with no name), levelWords
+--- (LevelTag:ForEncounter's) }`.
+function EncounterDetail:Show(boss, useDifficultyColor, description, icon, text)
     Blocks.Medallion:SetEncounterPortrait(self.medallion, boss, icon)
     Blocks.Medallion:SyncRing(self.medallion)
     Blocks.Medallion:SetClassification(self.medallion, boss)
     self.medallion:Show()
 
-    self.title:SetText(boss.name or "Boss")
+    self.title:SetText(boss.name or text.unnamed)
     self.title:Show()
-    Blocks.LevelTag:ApplyEncounter(self.level, boss, useDifficultyColor)
+    Blocks.LevelTag:ApplyEncounter(self.level, boss, useDifficultyColor, text.levelWords)
     self.level:Show()
 
     local textBottom = 2 + self.title:GetStringHeight() + 3 + self.level:GetStringHeight()

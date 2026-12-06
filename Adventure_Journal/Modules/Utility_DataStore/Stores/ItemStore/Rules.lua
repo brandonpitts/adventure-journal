@@ -8,6 +8,17 @@
 local addonName, ns = ...
 
 ns.DataStore.ItemStore.Rules = {
+    -- Item class IDs (C_Item.GetItemInfoInstant, the client's Item table), by name
+    itemClasses = {
+        consumable = 0, container = 1, weapon = 2, armor = 4, reagent = 5, recipe = 9, quest = 12, key = 13,
+        miscellaneous = 15, battlePet = 17,
+    },
+    -- Subclass IDs within the container (1), armor (4), recipe (9) and miscellaneous (15) classes, by name
+    containerSubclasses = { bag = 0 },
+    armorSubclasses = { miscellaneous = 0, cosmetic = 5 },
+    recipeSubclasses = { book = 0 },
+    miscSubclasses = { pet = 2, mount = 5 },
+
     -- Equip slot token from C_Item.GetItemInfoInstant
     equipLocs = {
         INVTYPE_HEAD           = { label = "Head",             tags = { "head", "armor" } },
@@ -25,11 +36,15 @@ ns.DataStore.ItemStore.Rules = {
         INVTYPE_TRINKET        = { label = "Trinket",          tags = { "trinket" } },
         INVTYPE_CLOAK          = { label = "Back",             tags = { "back", "armor" } },
         INVTYPE_WEAPON         = { label = "One-Hand",         short = "1H",      tags = { "one-hand", "weapon" } },
-        INVTYPE_SHIELD         = { label = "Off Hand",         short = "OH",      tags = { "off-hand", "shield", "armor" } },
+        INVTYPE_SHIELD         = { label = "Off Hand",         short = "OH",
+                                   tags = { "off-hand", "shield", "armor" } },
         INVTYPE_2HWEAPON       = { label = "Two-Hand",         short = "2H",      tags = { "two-hand", "weapon" } },
-        INVTYPE_WEAPONMAINHAND = { label = "Main Hand",        short = "MH",      tags = { "main-hand", "one-hand", "weapon" } },
-        INVTYPE_WEAPONOFFHAND  = { label = "Off Hand",         short = "OH",      tags = { "off-hand", "one-hand", "weapon" } },
-        INVTYPE_HOLDABLE       = { label = "Held In Off-hand", short = "Held OH", tags = { "held-in-off-hand", "off-hand" } },
+        INVTYPE_WEAPONMAINHAND = { label = "Main Hand",        short = "MH",
+                                   tags = { "main-hand", "one-hand", "weapon" } },
+        INVTYPE_WEAPONOFFHAND  = { label = "Off Hand",         short = "OH",
+                                   tags = { "off-hand", "one-hand", "weapon" } },
+        INVTYPE_HOLDABLE       = { label = "Held In Off-hand", short = "Held OH",
+                                   tags = { "held-in-off-hand", "off-hand" } },
         INVTYPE_RANGED         = { label = "Ranged",           tags = { "ranged", "weapon" } },
         INVTYPE_THROWN         = { label = "Thrown",           tags = { "thrown", "ranged", "weapon" } },
         INVTYPE_RANGEDRIGHT    = { label = "Ranged",           tags = { "ranged", "weapon" } },
@@ -68,7 +83,7 @@ ns.DataStore.ItemStore.Rules = {
         [2] = { label = "Leather",       tags = { "leather", "armor" } },
         [3] = { label = "Mail",          tags = { "mail", "armor" } },
         [4] = { label = "Plate",         tags = { "plate", "armor" } },
-        [5] = { label = "Buckler",       tags = { "shield", "off-hand", "armor" } },
+        [5] = { label = "Cosmetic",      tags = { "cosmetic" } },
         [6] = { label = "Shield",        tags = { "shield", "off-hand", "armor" } },
         [7] = { label = "Libram",        tags = { "libram", "relic" } },
         [8] = { label = "Idol",          tags = { "idol", "relic" } },
@@ -76,12 +91,13 @@ ns.DataStore.ItemStore.Rules = {
     },
 
     -- Which armor (class 4) and weapon (class 2) subclasses each class can use, by class file name.
-    -- Armor slots every class can wear (neck, finger, trinket, back, shirt, tabard) aren't listed here.
+    -- Armor slots every class can wear (neck, finger, trinket, back, shirt, tabard) and cosmetics (subclass 5)
+    -- aren't listed here.
     classArmor = {
-        WARRIOR = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
-        PALADIN = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true },
+        WARRIOR = { [1] = true, [2] = true, [3] = true, [4] = true, [6] = true },
+        PALADIN = { [1] = true, [2] = true, [3] = true, [4] = true, [6] = true },
         HUNTER  = { [1] = true, [2] = true, [3] = true },
-        SHAMAN  = { [1] = true, [2] = true, [3] = true, [5] = true, [6] = true },
+        SHAMAN  = { [1] = true, [2] = true, [3] = true, [6] = true },
         ROGUE   = { [1] = true, [2] = true },
         DRUID   = { [1] = true, [2] = true },
         MAGE    = { [1] = true },
@@ -96,7 +112,8 @@ ns.DataStore.ItemStore.Rules = {
         PALADIN = { [4] = true, [5] = true, [7] = true, [8] = true, [0] = true, [1] = true, [6] = true },
         HUNTER  = { [2] = true, [18] = true, [3] = true, [15] = true, [7] = true, [8] = true, [0] = true, [1] = true,
                     [6] = true, [10] = true, [13] = true, [16] = true },
-        ROGUE   = { [15] = true, [7] = true, [4] = true, [13] = true, [2] = true, [18] = true, [3] = true, [16] = true },
+        ROGUE   = { [15] = true, [7] = true, [4] = true, [13] = true, [2] = true, [18] = true, [3] = true,
+                    [16] = true },
         PRIEST  = { [15] = true, [4] = true, [10] = true, [19] = true },
         SHAMAN  = { [4] = true, [5] = true, [0] = true, [1] = true, [15] = true, [10] = true, [13] = true },
         MAGE    = { [15] = true, [7] = true, [10] = true, [19] = true },

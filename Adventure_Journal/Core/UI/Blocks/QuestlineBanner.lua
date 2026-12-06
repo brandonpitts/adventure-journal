@@ -24,9 +24,9 @@ local REPUTATION_HEADER = "common-button-list-collapseExpand"
 local STRIP_CAP = 12
 -- Title colors by step status
 local TITLE_COLORS = {
-    done = { 0.40, 0.90, 0.45 },
-    active = { 0.88, 0.88, 0.88 },
-    available = { 1.0, 0.82, 0.0 },
+    done = Styles.COLORS.STEP_DONE,
+    active = Styles.COLORS.STEP_ACTIVE,
+    available = Styles.COLORS.GOLD,
 }
 
 --- Draws `atlas` across `parent` in `layer` as three pieces: its two ends at their own width and the middle
@@ -61,7 +61,7 @@ local function createAtlasStrip(parent, layer, atlas)
 end
 
 local function shadowed(fs)
-    fs:SetShadowColor(0, 0, 0, 1.0)
+    fs:SetShadowColor(Styles:Color("TEXT_SHADOW"))
     fs:SetShadowOffset(1, -1)
     return fs
 end
@@ -85,7 +85,7 @@ function QuestlineBanner:Create(parent)
 
     local arrowText = shadowed(banner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
     arrowText:SetPoint("RIGHT", banner, "RIGHT", -10, 0)
-    arrowText:SetTextColor(0.85, 0.75, 0.50)
+    Styles:TextColor(arrowText, "STEP_ARROW")
     banner.arrowText = arrowText
 
     local levelText = shadowed(banner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"))
@@ -121,7 +121,7 @@ end
 function QuestlineBanner:Set(banner, step, status, isOpen)
     self:SetOpen(banner, isOpen)
     local r, g, b = ns.LevelColors:ForText(step.level)
-    banner.levelText:SetText(Blocks.LevelTag:Colorize(step.levelText, r, g, b))
+    banner.levelText:SetText(Styles:ColorizeRGB(step.levelText, r, g, b))
     banner.titleText:SetText(step.title)
     Blocks.QuestMarker:Apply(banner.statusIcon, status, "banner")
     local c = TITLE_COLORS[status]

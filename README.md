@@ -1,6 +1,6 @@
 # Adventure Journal (WoW Forever Client)
 
-**Adventure Journal** is a modular in-game journal framework for the *World of Warcraft Forever* client. It currently provides comprehensive dungeon encounter and item drop catalogs and a raid journal, with planned modules for primary and secondary professions, class questlines, and more.
+**Adventure Journal** is a modular in-game journal framework for the *World of Warcraft Forever* client. It currently provides comprehensive dungeon and raid journals with their bosses, loot and quests, and a collectibles journal, with a planned module for primary and secondary professions, and more.
 
 > [!NOTE]
 > **Project Scope & Notice:** Adventure Journal is an independent project created for personal, close friend, and friend-of-friend use. Anyone is welcome to use it with that understanding! Please report any issues directly to **Brandon (Endoria)**.
@@ -10,7 +10,8 @@
 ## Feature Highlights
 
 * **Modular Architecture & Cross-Module Synergy**: Engineered for deep cross-module integration—connecting map markers, encounter catalogs, global search, and future questlines into a unified reference tool—while maintaining a lightweight, intentional footprint that allows players to enable only the exact modules they need.
-* **Planned Ecosystem Modules**: Active development roadmap includes dedicated modules for Primary & Secondary Professions (recipes, reagents, and trainer sources), and Questlines (dungeon attunements and class quest chains).
+* **Planned Ecosystem Modules**: Active development roadmap includes a dedicated module for Primary & Secondary Professions (recipes, reagents, and trainer sources).
+* **Collections & Collectibles**: Bags, mounts, pets, toys, keepsakes, titles and cosmetics worth seeking out, each with where it comes from: the quest that gives it, the boss or creature that drops it, the vendor who sells it and the reputation they ask for, or the Blizzard Shop pack it comes in. One-click map pins lead the way, and everything you've already collected is checked off.
 * **Dungeon Item Lists & Encounters**: Comprehensive directories across Classic Dungeons and WoW Forever Dungeons, with an extensible catalog built to seamlessly incorporate any future added instances, boss rosters, lore backgrounds, and encounter item drops.
 * **Game Enhancements**: Adventure-focused game enhancements with cross-module integration: native Blizzard map pin system integration for dungeon entrance portals, planned travel lane markers for zeppelins and boats, and more.
 * **Real-Time Live Search**: Fast, responsive search filtering across dungeons, boss encounters, aliases, and specific item drops, with automatic cross-module encounter discovery.
@@ -26,13 +27,13 @@ Adventure Journal was developed through agentic AI workflows to assist, explore,
 
 ## Quick Installation
 
-1. Download **[`Adventure_Journal-v0.13.0.zip`](Adventure_Journal-v0.13.0.zip)**.
+1. Download **[`Adventure_Journal-v1.0.0.zip`](Adventure_Journal-v1.0.0.zip)**.
 2. Extract the archive into your WoW Forever AddOns directory:
    ```text
    World of Warcraft\_forever_\Interface\AddOns\
    ```
    > **Tip:** You can easily locate your game folder by clicking the gear icon next to the Play button in the Battle.net launcher for your WoW Forever client and selecting **"Show in Explorer"**.
-3. Confirm that the folder is named `Adventure_Journal` (not `Adventure_Journal-v0.13.0` or a nested folder).
+3. Confirm that the folder is named `Adventure_Journal` (not `Adventure_Journal-v1.0.0` or a nested folder).
 4. Launch or `/reload` in World of Warcraft.
 5. Open your journal with `/aj`, `/journal`, or by clicking the gold Minimap button!
 
@@ -40,6 +41,7 @@ Adventure Journal was developed through agentic AI workflows to assist, explore,
 
 ## Changelog & Release History
 
+* **`v1.0.0`**: The Collectibles tab: bags, mounts, pets, toys, keepsakes, titles, shirts, tabards and transmog, each with the quest, drop, vendor or Blizzard Shop pack it comes from, map pins, vendor reputations, and everything you've already collected checked off. Also: Lower and Upper Blackrock Spire listed separately (Upper with the raids), quests limited to certain races shown only to them (a new Show Other Races' Dungeon & Raid Quests setting shows them all), and scroll and search fixes.
 * **`v0.13.0`**: Favorite dungeons and wings (right-click a card) with an optional Favorites section, richer tooltips on instance cards, nearly 200 more dungeon quests, quests now shown only to the faction and class that can take them, class crests on class quests, and a new Show All Class Quests setting; Show Both Factions' Instance Quests now applies to raids too.
 * **`v0.12.1`**: Fixed an error when opening the Journal inside a dungeon or raid; inside instances the Journal now uses its own boss and NPC names.
 * **`v0.12.0`**: Rebuilt the breadcrumb bar at the top of the Journal in the style of the retail Adventure Guide: each step is a button fitted to its name, and dropdowns on the dungeon, wing, boss and quest steps jump straight to another one.

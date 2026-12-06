@@ -52,6 +52,7 @@ ns.DataStore.ZoneStore:SetBase({
     [1456] = { label = "Thunder Bluff", verified = true, source = "client", fishingSkill = 1 },
     [1457] = { label = "Darnassus", verified = true, source = "client", fishingSkill = 1 },
     [1458] = { label = "Undercity", verified = true, source = "client", fishingSkill = 1 },
+    [1459] = { label = "Alterac Valley", verified = false, source = "reference" },
     [2482] = { label = "Mount Hyjal", verified = true, source = "client", maxLevel = 60, minLevel = 60 },
     [2521] = { label = "Zephras Isle", verified = true, source = "client", maxLevel = 12, minLevel = 1 },
     [2548] = { label = "Riverglades", verified = true, source = "client", maxLevel = 45, minLevel = 35 },

@@ -15,13 +15,14 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
-local DONE = "Interface\\RaidFrame\\ReadyCheck-Ready"
-local IN_PROGRESS = "QuestTurnin"
-local AVAILABLE = "QuestNormal"
--- A questline: the campaign quest shield (Wowpedia Iconsmall-obj311 with "!"; obj312 with "?" while in
--- progress, greyed whole)
-local QUESTLINE_IN_PROGRESS = "quest-campaign-turnin"
-local QUESTLINE_AVAILABLE = "quest-campaign-available"
+local Styles = ns.UI.Styles
+local ASSETS = Styles.ASSETS
+local DONE = ASSETS.QUEST_DONE
+local IN_PROGRESS = ASSETS.QUEST_ACTIVE_ATLAS
+local AVAILABLE = ASSETS.QUEST_AVAILABLE_ATLAS
+-- A questline: the campaign quest shield
+local QUESTLINE_IN_PROGRESS = ASSETS.QUESTLINE_ACTIVE_ATLAS
+local QUESTLINE_AVAILABLE = ASSETS.QUESTLINE_AVAILABLE_ATLAS
 
 -- Marker sizes: `done` for the check; `size` for the others. `resetDoneCoords` resets the check's texture
 -- coordinates (the list does; the banner keeps whatever its icon last had).
@@ -53,16 +54,16 @@ function QuestMarker:Apply(texture, status, style, isQuestline)
             texture:SetTexCoord(0, 1, 0, 1)
         end
         texture:SetDesaturated(false)
-        texture:SetVertexColor(1.0, 1.0, 1.0)
+        Styles:Tint(texture, "WHITE")
     elseif status == "active" then
         texture:SetSize(s.size, s.size)
         texture:SetAtlas(isQuestline and QUESTLINE_IN_PROGRESS or IN_PROGRESS)
         texture:SetDesaturated(true)
-        texture:SetVertexColor(0.85, 0.85, 0.85)
+        Styles:Tint(texture, "QUEST_MARKER_ACTIVE")
     else
         texture:SetSize(s.size, s.size)
         texture:SetDesaturated(false)
-        texture:SetVertexColor(1.0, 1.0, 1.0)
+        Styles:Tint(texture, "WHITE")
         texture:SetAtlas(isQuestline and QUESTLINE_AVAILABLE or AVAILABLE)
     end
 end

@@ -58,8 +58,8 @@
       margin: 0 auto;
     }
 
-    /* Top Early Development Notice Banner */
-    .early-dev-banner {
+    /* Top Project Notice Banner */
+    .project-notice-banner {
       background: linear-gradient(90deg, #2a1b08 0%, #3d260c 50%, #2a1b08 100%);
       border-bottom: 2px solid var(--border-gold);
       padding: 0.9rem 1.5rem;
@@ -79,18 +79,6 @@
       font-size: 0.94rem;
       color: #f5edd8;
       line-height: 1.5;
-    }
-
-    .banner-badge {
-      background: #c69b3a;
-      color: #0c0d10;
-      font-weight: 800;
-      font-size: 0.72rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      padding: 0.2rem 0.55rem;
-      border-radius: 4px;
-      flex-shrink: 0;
     }
 
     .banner-text strong {
@@ -360,14 +348,12 @@
 
 <body>
 
-  <!-- Top Early Development Notice Banner -->
-  <aside class="early-dev-banner" aria-label="Development Notice">
+  <!-- Top Project Notice Banner -->
+  <aside class="project-notice-banner" aria-label="Project Notice">
     <div class="banner-inner">
-      <span class="banner-badge">Early Development</span>
       <span class="banner-text">Adventure Journal is an independent project created for personal, close friend, and
         friend-of-friend use. Anyone is welcome to use it with that understanding! Report any issues to <strong>Brandon
           (Endoria)</strong>.</span>
-      <span class="banner-badge">Early Development</span>
     </div>
   </aside>
 
@@ -397,6 +383,8 @@
       <div class="section-divider"></div>
       <div class="static-panel">
       <ul class="completed-features-list">
+        <li class="completed-feature-item">Collectibles Journal: bags, mounts, pets, toys, keepsakes, titles and
+          cosmetics, with where each comes from and what you've collected</li>
         <li class="completed-feature-item">Raid Journal: WoW Forever's raids grouped by tier, with group sizes, bosses
           and attunement questlines</li>
         <li class="completed-feature-item">The DataStore: one shared, game-checked home for all of the Journal's
@@ -434,6 +422,17 @@
       <div class="section-divider"></div>
 
       <details class="accordion-item" open>
+        <summary class="accordion-header">v1.x — Release</summary>
+        <div class="accordion-content">
+        <ul class="changelog-list">
+          <li class="changelog-entry">
+            <span class="changelog-tag">v1.0.0</span> The Collectibles tab: bags, mounts, pets, toys, keepsakes, titles, shirts, tabards and transmog, each with the quest, drop, vendor or Blizzard Shop pack it comes from, map pins, vendor reputations, and everything you've already collected checked off. Also: Lower and Upper Blackrock Spire listed separately (Upper with the raids), quests limited to certain races shown only to them (a new Show Other Races' Dungeon &amp; Raid Quests setting shows them all), and scroll and search fixes.
+          </li>
+        </ul>
+        </div>
+      </details>
+
+      <details class="accordion-item">
         <summary class="accordion-header">v0.x — Early Development</summary>
         <div class="accordion-content">
         <ul class="changelog-list">

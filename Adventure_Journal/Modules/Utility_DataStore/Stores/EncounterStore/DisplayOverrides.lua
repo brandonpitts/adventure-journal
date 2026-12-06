@@ -12,7 +12,7 @@
 -- ============================================================================
 local addonName, ns = ...
 
-local FALLBACK = "Fallback icon chosen 2026-11-21; no creature portrait known yet."
+local FALLBACK = "Fallback icon; no creature portrait known yet."
 
 ns.DataStore.EncounterStore:SetDisplayOverrides({
     { key = 2797, kind = "place", target = "bossList", value = { wingKey = "stratholme_living" },

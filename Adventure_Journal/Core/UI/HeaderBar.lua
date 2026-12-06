@@ -6,25 +6,24 @@
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local max = math.max
 local CreateFrame = CreateFrame
 local Mixin = Mixin
 local GameTooltip = GameTooltip
-local PlaySound = PlaySound
 local InCombatLockdown = InCombatLockdown
 local ERR_NOT_IN_COMBAT = ERR_NOT_IN_COMBAT
 local SearchBoxTemplate_OnTextChanged = SearchBoxTemplate_OnTextChanged
 local Constants = ns.Constants
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
--- (None required)
+local Styles = ns.UI.Styles
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local HeaderBarMixin = {}
 
@@ -40,7 +39,7 @@ function HeaderBarMixin:Init(parentFrame)
         (parentFrame:GetName() or "JournalBaseMainFrame") .. "NavBar", function()
             ns.ModuleRegistry:ShowActiveModuleHome()
         end)
-    self:ResetBreadcrumbs("Home", function()
+    self:ResetBreadcrumbs(function()
         ns.ModuleRegistry:DeactivateAll()
     end)
 
@@ -69,17 +68,17 @@ function HeaderBarMixin:CreateSettingsButton(headerBand)
 
     local normalTex = button:CreateTexture(nil, "ARTWORK")
     normalTex:SetAllPoints(button)
-    normalTex:SetTexture(Constants.ASSETS.GEAR_ICON)
+    normalTex:SetTexture(Styles.ASSETS.GEAR_ICON)
     button:SetNormalTexture(normalTex)
 
     local pushedTex = button:CreateTexture(nil, "ARTWORK")
     pushedTex:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     pushedTex:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
-    pushedTex:SetTexture(Constants.ASSETS.GEAR_ICON)
-    pushedTex:SetVertexColor(0.80, 0.80, 0.80)
+    pushedTex:SetTexture(Styles.ASSETS.GEAR_ICON)
+    Styles:Tint(pushedTex, "BUTTON_PUSHED")
     button:SetPushedTexture(pushedTex)
 
-    button:SetHighlightTexture(Constants.ASSETS.BUTTON_HIGHLIGHT, "ADD")
+    button:SetHighlightTexture(Styles.ASSETS.BUTTON_HIGHLIGHT, "ADD")
 
     -- Settings can't be opened in combat: grey out and disable the gear until combat ends
     local function setCombatState(inCombat)
@@ -91,37 +90,28 @@ function HeaderBarMixin:CreateSettingsButton(headerBand)
     button:RegisterEvent("PLAYER_REGEN_ENABLED")
     button:SetScript("OnEvent", function(_, event)
         setCombatState(event == "PLAYER_REGEN_DISABLED")
-        if GameTooltip and GameTooltip:IsOwned(button) then
+        if GameTooltip:IsOwned(button) then
             button:GetScript("OnEnter")(button)
         end
     end)
     setCombatState(InCombatLockdown() and true or false)
 
     button:SetScript("OnEnter", function(btn)
-        if not GameTooltip then
-            return
-        end
         GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Journal Settings", 1.0, 0.82, 0.0)
+        Styles:TooltipLine(GameTooltip, ns.Templates:BaseText("settingsButton"), "GOLD")
         if not btn:IsEnabled() then
-            GameTooltip:AddLine(ERR_NOT_IN_COMBAT, 1.0, 0.25, 0.25)
+            Styles:TooltipLine(GameTooltip, ERR_NOT_IN_COMBAT, "TOOLTIP_ERROR")
         end
         GameTooltip:Show()
     end)
 
     button:SetScript("OnLeave", function()
-        if GameTooltip then
-            GameTooltip:Hide()
-        end
+        GameTooltip:Hide()
     end)
 
     button:SetScript("OnClick", function()
-        if PlaySound then
-            PlaySound(Constants.SOUNDS.CLICK)
-        end
-        if _G.JournalBase then
-            _G.JournalBase:OpenSettings()
-        end
+        ns.GameApi:PlaySound("CLICK")
+        ns.Core:OpenSettings()
     end)
 
     self.SettingsButton = button
@@ -204,10 +194,9 @@ function HeaderBarMixin:SetBreadcrumbs(crumbList)
     self.Breadcrumbs:Set(crumbList)
 end
 
---- Resets the trail to Home alone; `onRootClick` becomes Home's callback. Home is always labeled "Home".
---- @param rootLabel string|nil unused
+--- Resets the trail to Home alone; `onRootClick` becomes Home's callback.
 --- @param onRootClick function|nil
-function HeaderBarMixin:ResetBreadcrumbs(rootLabel, onRootClick)
+function HeaderBarMixin:ResetBreadcrumbs(onRootClick)
     self.Breadcrumbs:Reset(onRootClick)
 end
 
@@ -253,6 +242,6 @@ function HeaderBar:Create(parentFrame)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.HeaderBar = HeaderBar

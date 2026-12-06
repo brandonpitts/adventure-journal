@@ -5,37 +5,28 @@
 -- up, and changes to the player's quest log.
 -- ============================================================================
 local addonName, ns = ...
-local addonNs = ns
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local next = next
 local pairs = pairs
 local C_Timer = C_Timer
 local Blocks = ns.UI.Blocks
-local WindowBackground = ns.UI.WindowBackground
+local InstanceAccess = ns.Data.InstanceAccess
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
--- Settings that change the list, not the open book
-local LIST_SETTINGS = { listSort = true, listLayout = true }
+-- (None required)
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local InstanceBook = ns.UI.InstanceBook
 
 --- Starts listening for everything that redraws the book (`frame`, the book's frame).
 function InstanceBook:RegisterUpdates(frame)
-    -- A new window background recolors the open page's body text (ink on parchment)
-    WindowBackground:OnChange(function()
-        if self.frame and self.frame:IsShown() and self.currentDungeon then
-            self:RefreshRightPage()
-        end
-    end)
-
     -- Loaded client data redraws only what it changes, batched over a short delay. It never
     -- re-runs the search's auto-select, so the player's selection stays put.
     local liveTimer, loadedItems, loadedQuests = nil, {}, false
@@ -43,11 +34,12 @@ function InstanceBook:RegisterUpdates(frame)
         liveTimer = nil
         local items, quests = loadedItems, loadedQuests
         loadedItems, loadedQuests = {}, false
-        if not (self.frame and self.frame:IsShown() and self.currentDungeon) then
+        if not (self.frame and self.frame:IsShown() and self.currentInstance) then
             return
         end
         local itemsLoaded = next(items) ~= nil
-        if itemsLoaded and self.searchQuery and self.searchQuery:match("%S") then
+        -- Only a page the search filters can change when items load (one shown in full can't)
+        if itemsLoaded and InstanceAccess:BookQuery(self.currentInstance, self.searchQuery) ~= "" then
             self.skipSearchAutoSelect = true
             self:RefreshLeftPage()
             self.skipSearchAutoSelect = false
@@ -63,29 +55,27 @@ function InstanceBook:RegisterUpdates(frame)
         for itemID in pairs(items) do
             if lootShown and listed[itemID] then
                 if self.selectedBoss then
-                    self:RenderItemDrops(self.currentDungeon, self.selectedBoss)
+                    self:RenderItemDrops(self.currentInstance, self.selectedBoss)
                 else
-                    self:RenderDungeonItemDrops(self.currentDungeon)
+                    self:RenderInstanceItemDrops(self.currentInstance)
                 end
                 return
             end
         end
     end
-    local liveData = addonNs.DataStore and addonNs.DataStore.Live
-    if liveData then
-        liveData:AddListener(function(batch)
-            for itemID in pairs(batch and batch.item or {}) do
-                loadedItems[itemID] = true
-            end
-            loadedQuests = loadedQuests or (batch and batch.quest ~= nil) or false
-            if not liveTimer then
-                liveTimer = C_Timer.NewTimer(0.08, applyLoadedData)
-            end
-        end)
+    self.loadListener = function(batch)
+        for itemID in pairs(batch and batch.item or {}) do
+            loadedItems[itemID] = true
+        end
+        loadedQuests = loadedQuests or (batch and batch.quest ~= nil) or false
+        if not liveTimer then
+            liveTimer = C_Timer.NewTimer(0.08, applyLoadedData)
+        end
     end
+    ns.Data.StoreAccess:AddLoadListener(self.loadListener)
 
     frame:SetScript("OnShow", function()
-        Blocks.Medallion:SyncRing(self.dungeonMedallion)
+        Blocks.Medallion:SyncRing(self.instanceMedallion)
         Blocks.Medallion:SyncRing(self.encounterDetail.medallion)
         self:UpdateSideTabs()
         -- An open quest page is rebuilt with current progress, so a questline opens on the step the player is on
@@ -96,12 +86,18 @@ function InstanceBook:RegisterUpdates(frame)
     end)
 
     -- The template's settings that change what the open page shows redraw it
-    local watched = {}
-    for name, key in pairs(self.template.settingKeys) do
-        watched[key] = not LIST_SETTINGS[name] or nil
-    end
-    self.settingsListener = addonNs.Settings:AddChangeListener(function(moduleKey, key)
-        if moduleKey == self.template.settings and watched[key] and self.frame and self.frame:IsShown() then
+    self.settingsListener = ns.Settings:AddChangeListener(function(namespace, key)
+        -- A new window background recolors the open page's body text (ink on parchment)
+        if namespace == "window" and key == "background" then
+            if self.frame and self.frame:IsShown() and self.currentInstance then
+                self:RefreshRightPage()
+            end
+            return
+        end
+        local _, listOnly = ns.UI.InstanceList:ReadsSetting(self.template, key)
+        local watched = (namespace == self.template.settings and not listOnly)
+            or (namespace == "map_icons" and key == self.template.mapIcons)
+        if watched and self.frame and self.frame:IsShown() then
             self:UpdateSideTabs()
             self:RefreshLeftPage()
             self:RefreshRightPage()
@@ -125,6 +121,6 @@ function InstanceBook:RegisterUpdates(frame)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 -- (Adds methods to ns.UI.InstanceBook)

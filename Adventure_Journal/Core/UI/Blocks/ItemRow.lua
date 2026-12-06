@@ -1,9 +1,11 @@
 -- ============================================================================
 -- Adventure Journal - Core/UI/Blocks/ItemRow.lua
--- One loot row: the item's icon in a quality-colored frame, its name in its
--- quality color, a type line on the left (slot, recipe kind, ...) and on the
--- right (armor or weapon type, red when the player can't use it), and an
--- optional third line naming where it drops. Hover shows the item tooltip;
+-- One loot row, styled as the game's quest reward items: the item's full
+-- icon, as tall as the row, beside the quest item name plate stretched
+-- across the row. Inside the plate: its name in its quality color with where
+-- it drops (when given) at the right of the same line; under them a type
+-- line on the left (slot, recipe kind, ...) and on the right (armor or weapon
+-- type, red when the player can't use it). Hover shows the item tooltip;
 -- Shift-click links it, Ctrl-click previews it.
 -- ============================================================================
 local addonName, ns = ...
@@ -13,6 +15,7 @@ local addonName, ns = ...
 -- ----------------------------------------------------------------------------
 local _G = _G
 local ipairs = ipairs
+local format = string.format
 local CreateFrame = CreateFrame
 local GameTooltip = GameTooltip
 
@@ -21,8 +24,8 @@ local GameTooltip = GameTooltip
 -- ----------------------------------------------------------------------------
 local Styles = ns.UI.Styles
 local GameApi = ns.GameApi
-local SUBTEXT = { 0.75, 0.70, 0.60 }
-local UNUSABLE = { 0.90, 0.20, 0.20 }
+local SUBTEXT = Styles.COLORS.CAPTION
+local UNUSABLE = Styles.COLORS.UNUSABLE
 -- Slots any class wears: no armor or weapon type shown
 local UNIVERSAL_SLOTS = {
     INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_CLOAK = true,
@@ -38,41 +41,52 @@ local function showTooltip(row)
     end
 end
 
-local function frameEdge(row, icon, a1, a2, x1, y1, x2, y2, horizontal)
-    local tex = row:CreateTexture(nil, "OVERLAY")
-    if horizontal then tex:SetHeight(1) else tex:SetWidth(1) end
-    tex:SetPoint(a1, icon, a1, x1, y1)
-    tex:SetPoint(a2, icon, a2, x2, y2)
-    tex:SetTexture(Styles.ASSETS.WHITE_8X8)
+-- The quest item name plate (the game's reward button art) cut in three: its ends kept, its middle stretched
+local PLATE = Styles.ASSETS.ITEM_PLATE
+local PLATE_LEFT, PLATE_RIGHT = 0.25, 0.65 -- where the stretched middle starts and ends (tex coord x)
+local PLATE_LEFT_PX, PLATE_RIGHT_PX = 32, 45
+local PLATE_SCALE = 1.6 -- the plate texture's height to the row's (its art fills the middle of the texture)
+local ROW_HEIGHT = 40
+local TEXT_X = 10 -- the text's start, right of the icon
+local TEXT_INSET_Y = 7 -- the text lines' gap to the plate's top and bottom
+local TEXT_INSET_RIGHT = 14 -- clear of the plate's rounded right end
+-- The hover highlight fills the name plate's box: right of the icon, inside the plate's frame
+local HIGHLIGHT_INSET = { left = 3, right = 10, top = 2, bottom = 2 }
+
+local function platePiece(row, left, right)
+    local tex = row:CreateTexture(nil, "BACKGROUND")
+    tex:SetTexture(PLATE)
+    tex:SetTexCoord(left, right, 0, 1)
     return tex
 end
 
---- The left and right type lines for an item in `category`.
-local function typeLines(item, category)
+--- The left and right type lines for an item in `category`; `words` names what the client's types don't
+--- (`{ offHand, recipe, quest, collectible, other }`).
+local function typeLines(item, category, words)
     if category == "EQUIPMENT" then
         local slot = (item.equipLoc and _G[item.equipLoc]) or item.itemType or ""
         if item.equipLoc == "INVTYPE_HOLDABLE" then
-            slot = "Off-hand"
+            slot = words.offHand
         end
         local subType = item.typeLabel or ""
         if UNIVERSAL_SLOTS[item.equipLoc] or VAGUE[subType] then
             return slot, ""
         end
-        return slot, subType, not ns.Data.ItemAccess:IsUsableByPlayer(item.id)
+        return slot, subType, not item.isUsable
     elseif category == "RECIPE" then
-        return item.itemSubType or "Recipe", ""
+        return item.itemSubType or words.recipe, ""
     elseif category == "QUEST" then
-        local sub = item.itemSubType or "Quest"
-        if VAGUE[sub] or sub == "Armor" or sub == "" then
-            sub = "Quest"
+        local sub = item.itemSubType or words.quest
+        if VAGUE[sub] or item.isArmor or sub == "" then
+            sub = words.quest
         end
         return sub, ""
     elseif category == "COLLECTIBLE" then
-        local label = (item.equipLoc == "INVTYPE_TABARD" and _G.INVTYPE_TABARD) or item.itemSubType or "Collectible"
-        return VAGUE[label] and "Collectible" or label, ""
+        local label = (item.equipLoc == "INVTYPE_TABARD" and _G.INVTYPE_TABARD) or item.itemSubType or words.collectible
+        return VAGUE[label] and words.collectible or label, ""
     end
-    local label = item.itemSubType or item.itemType or "Other"
-    return VAGUE[label] and "Other" or label, ""
+    local label = item.itemSubType or item.itemType or words.other
+    return VAGUE[label] and words.other or label, ""
 end
 
 -- ----------------------------------------------------------------------------
@@ -85,30 +99,21 @@ local ItemRow = {}
 function ItemRow:Create(parent)
     local white = Styles.ASSETS.WHITE_8X8
     local row = CreateFrame("Button", nil, parent)
-    row:SetHeight(36)
+    row:SetHeight(ROW_HEIGHT)
 
-    local bg = row:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(row)
-    bg:SetTexture(white)
-    bg:SetVertexColor(0.08, 0.07, 0.06, 0.35)
+    row.plate = { platePiece(row, 0, PLATE_LEFT), platePiece(row, PLATE_LEFT, PLATE_RIGHT),
+        platePiece(row, PLATE_RIGHT, 1) }
 
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints(row)
+    hl:SetPoint("TOPLEFT", row, "TOPLEFT", ROW_HEIGHT + HIGHLIGHT_INSET.left, -HIGHLIGHT_INSET.top)
+    hl:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -HIGHLIGHT_INSET.right, HIGHLIGHT_INSET.bottom)
     hl:SetTexture(white)
-    hl:SetVertexColor(1.0, 0.90, 0.65, 0.08)
+    Styles:Tint(hl, "ROW_HIGHLIGHT")
 
     local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(32, 32)
-    icon:SetPoint("LEFT", row, "LEFT", 2, 0)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetSize(ROW_HEIGHT, ROW_HEIGHT)
+    icon:SetPoint("LEFT", row, "LEFT", 0, 0)
     row.icon = icon
-
-    row.edges = {
-        frameEdge(row, icon, "TOPLEFT", "TOPRIGHT", -1, 1, 1, 1, true),
-        frameEdge(row, icon, "BOTTOMLEFT", "BOTTOMRIGHT", -1, -1, 1, -1, true),
-        frameEdge(row, icon, "TOPLEFT", "BOTTOMLEFT", -1, 0, -1, 0, false),
-        frameEdge(row, icon, "TOPRIGHT", "BOTTOMRIGHT", 1, 0, 1, 0, false),
-    }
 
     local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     nameText:SetJustifyH("LEFT")
@@ -131,9 +136,9 @@ function ItemRow:Create(parent)
     row.subRightText = subRight
 
     local source = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    source:SetJustifyH("LEFT")
+    source:SetJustifyH("RIGHT")
     source:SetWordWrap(false)
-    source:SetTextColor(0.92, 0.78, 0.42)
+    Styles:TextColor(source, "LOOT_SOURCE")
     source:Hide()
     row.sourceText = source
 
@@ -148,55 +153,53 @@ function ItemRow:Create(parent)
     return row
 end
 
---- Fills a row with `item` (an ItemAccess view plus `displayName`) of loot `category`, and `source` (where it
---- drops) as a third line when given.
-function ItemRow:Set(row, item, category, source)
+--- Stretches the name plate from just inside the icon to the row's right edge, its ends unstretched.
+function ItemRow:PlacePlate(row)
+    local left, middle, right = row.plate[1], row.plate[2], row.plate[3]
+    local height = row:GetHeight() * PLATE_SCALE
+    for _, piece in ipairs(row.plate) do
+        piece:ClearAllPoints()
+        piece:SetHeight(height)
+    end
+    left:SetWidth(PLATE_LEFT_PX)
+    left:SetPoint("LEFT", row.icon, "RIGHT", -10, 0)
+    right:SetWidth(PLATE_RIGHT_PX)
+    right:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
+    middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+end
+
+--- Fills a row with `item` (an ItemAccess view) of loot `category`, and `source` (where it drops) at the right of
+--- the name's line when given. `words`: the type line's words (typeLines).
+function ItemRow:Set(row, item, category, source, words)
     row.itemID = item.id
     row.itemLink = item.link or ("item:" .. item.id)
-    local hasSource = source ~= nil and source ~= ""
-    row:SetHeight(hasSource and 48 or 36)
-
-    row.icon:ClearAllPoints()
-    if hasSource then
-        row.icon:SetSize(34, 34)
-        row.icon:SetPoint("LEFT", row, "LEFT", 3, 0)
-    else
-        row.icon:SetSize(32, 32)
-        row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
-    end
-    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.icon:SetTexture(item.texture or Styles.ASSETS.MISSING_ICON)
-
     local r, g, b = GameApi:GetQualityColor(item.quality or 1)
-    for _, edge in ipairs(row.edges) do
-        edge:SetVertexColor(r, g, b, 1.0)
-    end
+    self:PlacePlate(row)
 
+    local hasSource = source ~= nil and source ~= ""
     row.nameText:ClearAllPoints()
     row.subLeftText:ClearAllPoints()
     row.subRightText:ClearAllPoints()
+    row.sourceText:ClearAllPoints()
+    row.nameText:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", TEXT_X, -TEXT_INSET_Y)
+    row.subLeftText:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", TEXT_X, TEXT_INSET_Y)
+    row.subRightText:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -TEXT_INSET_RIGHT, TEXT_INSET_Y)
     if hasSource then
-        row.nameText:SetPoint("TOPLEFT", row, "TOPLEFT", 44, -3)
-        row.nameText:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-        row.subLeftText:SetPoint("TOPLEFT", row, "TOPLEFT", 44, -18)
-        row.subRightText:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -18)
-        row.sourceText:ClearAllPoints()
-        row.sourceText:SetPoint("TOPLEFT", row, "TOPLEFT", 44, -32)
-        row.sourceText:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+        row.sourceText:SetPoint("TOPRIGHT", row, "TOPRIGHT", -TEXT_INSET_RIGHT, -TEXT_INSET_Y)
         row.sourceText:SetText(source)
         row.sourceText:Show()
+        row.nameText:SetPoint("RIGHT", row.sourceText, "LEFT", -8, 0)
     else
-        row.nameText:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, -2)
-        row.nameText:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-        row.subLeftText:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 3)
-        row.subRightText:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -8, 3)
         row.sourceText:Hide()
+        row.nameText:SetPoint("RIGHT", row, "RIGHT", -TEXT_INSET_RIGHT, 0)
     end
 
-    row.nameText:SetText(item.displayName)
+    row.nameText:SetText(item.name or format(words.unnamed, item.id))
     row.nameText:SetTextColor(r, g, b)
 
-    local left, right, unusable = typeLines(item, category)
+    local left, right, unusable = typeLines(item, category, words)
     row.subLeftText:SetText(left)
     row.subRightText:SetText(right)
     local c = unusable and UNUSABLE or SUBTEXT

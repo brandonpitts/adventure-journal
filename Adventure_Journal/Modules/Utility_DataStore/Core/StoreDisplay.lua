@@ -26,8 +26,9 @@ local EMPTY = {}
 local KINDS = { note = true, replace = true, hide = true, banner = true, place = true, layout = true }
 
 -- ----------------------------------------------------------------------------
--- 3. Store Methods
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
+-- Store Methods
 local Store = DataStore.StoreBase.Store
 
 --- Sets the store's display overrides (a list of entries; see the file header).
@@ -85,6 +86,6 @@ function Store:CheckDisplayOverrides()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 DataStore.DisplayKinds = KINDS

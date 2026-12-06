@@ -45,14 +45,23 @@ local function applyOverride(record, entry)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Store Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
+-- Store Definition
 local Store = {}
 Store.__index = Store
 
 --- Sets the generated base data: key -> record.
 function Store:SetBase(base)
     self.base = base or {}
+    self:Invalidate()
+end
+
+--- Adds a further part of the generated base data (a store's Data2.lua, ...) to what SetBase set.
+function Store:AddBase(part)
+    for key, record in pairs(part) do
+        self.base[key] = record
+    end
     self:Invalidate()
 end
 
@@ -74,12 +83,8 @@ end
 function Store:Invalidate()
     wipe(self.composed)
     self.keyList = nil
-    if DataStore.Indexes then
-        DataStore.Indexes:Clear()
-    end
-    if DataStore.TagRegistry then
-        DataStore.TagRegistry:ClearIndex()
-    end
+    DataStore.Indexes:Clear()
+    DataStore.TagRegistry:ClearIndex()
 end
 
 -- Puts one record together: base, then static overrides, then the player's faction overrides.
@@ -122,8 +127,9 @@ function Store:GetField(key, field)
 end
 
 --- The name to show: the client's answer, else the label (marked when the client says the
---- game record doesn't exist), else "Unknown <kind> <key>". Nil when the DataStore is off.
-function Store:GetLabel(key)
+--- game record doesn't exist), else "Unknown <kind> <key>". Nil when the DataStore is off. With `noLoad`, asks
+--- the client only for what it already has (no async load).
+function Store:GetLabel(key, noLoad)
     if not DataStore:IsEnabled() then
         return nil
     end
@@ -137,7 +143,7 @@ function Store:GetLabel(key)
         liveKind = liveKind(key, record)
     end
     if liveKind and type(key) == "number" then
-        local name = live:GetName(liveKind, key)
+        local name = live:GetName(liveKind, key, noLoad)
         if name then
             return name
         end
@@ -211,8 +217,9 @@ function Store:Reset()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Factory & Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
+-- Factory & Namespace Attachment
 local StoreBase = {}
 
 --- Creates and registers a store.

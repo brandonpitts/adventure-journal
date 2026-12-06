@@ -15,6 +15,7 @@ local CreateFrame = CreateFrame
 -- ----------------------------------------------------------------------------
 -- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
+local Styles = ns.UI.Styles
 local LIST_TOP = -62 -- the list area starts under the left page's header and divider
 
 -- ----------------------------------------------------------------------------
@@ -49,7 +50,7 @@ function BookLayout:Create(parent, leftWidth, listWidth)
     emptyText:SetPoint("TOPLEFT", listChild, "TOPLEFT", 16, -40)
     emptyText:SetPoint("TOPRIGHT", listChild, "TOPRIGHT", -16, -40)
     emptyText:SetJustifyH("CENTER")
-    emptyText:SetTextColor(0.80, 0.72, 0.55)
+    Styles:TextColor(emptyText, "QUIET_TEXT")
     emptyText:Hide()
     book.emptyText = emptyText
 

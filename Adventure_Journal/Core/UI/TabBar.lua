@@ -5,19 +5,17 @@
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
 local CreateFrame = CreateFrame
-local PlaySound = PlaySound
 local PanelTemplates_SetNumTabs = PanelTemplates_SetNumTabs
 local PanelTemplates_SetTab = PanelTemplates_SetTab
 local PanelTemplates_DeselectTab = PanelTemplates_DeselectTab
 local PanelTemplates_TabResize = PanelTemplates_TabResize
-local Constants = ns.Constants
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 
 -- Gap between neighboring tabs, as on the game's Character window (CharacterFrame.xml)
@@ -32,7 +30,7 @@ local function resizeTabButton(tabButton)
 end
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local TabBar = {
     parentFrame = nil,
@@ -45,11 +43,9 @@ function TabBar:Init(parentFrame)
     self.parentFrame = parentFrame
     self.tabs = {}
 
-    if parentFrame and parentFrame.HookScript then
-        parentFrame:HookScript("OnShow", function()
-            self:PositionTabs()
-        end)
-    end
+    parentFrame:HookScript("OnShow", function()
+        self:PositionTabs()
+    end)
 end
 
 --- Positions all active tabs left-to-right, clearing any points injected by Blizzard's PanelTemplates.
@@ -90,20 +86,16 @@ function TabBar:AcquireTab(index)
     tab = CreateFrame("Button", tabName, self.parentFrame, "PanelTabButtonTemplate", index)
 
     tab:SetScript("OnClick", function(btn)
-        if PlaySound then
-            PlaySound(Constants.SOUNDS.TAB)
-        end
+        ns.GameApi:PlaySound("TAB")
         if btn.moduleId then
             ns.ModuleRegistry:ActivateModule(btn.moduleId)
         end
     end)
 
-    if tab.HookScript then
-        tab:HookScript("OnShow", function(btn)
-            resizeTabButton(btn)
-            self:PositionTabs()
-        end)
-    end
+    tab:HookScript("OnShow", function(btn)
+        resizeTabButton(btn)
+        self:PositionTabs()
+    end)
 
     self.tabs[index] = tab
     return tab
@@ -174,6 +166,6 @@ function TabBar:ClearSelection()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.TabBar = TabBar

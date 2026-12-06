@@ -6,13 +6,13 @@
 -- up, on setting changes, and when loaded item names change what a search
 -- matches. Lists with favorites (InstanceFavorites): right-click a card to
 -- add or remove it; favorites get a star, and favorite instances and wings
--- are copied into a Favorites section above the rest while the template's
--- `showFavorites` setting is on.
+-- are copied into a Favorites group above the rest while the template's
+-- `showFavoritesGroup` setting is on.
 -- ============================================================================
 local addonName, ns = ...
 
 -- ----------------------------------------------------------------------------
--- 1. Upvalued Globals & Constants
+-- 1. Upvalued Globals & Engine APIs
 -- ----------------------------------------------------------------------------
 local ipairs = ipairs
 local concat = table.concat
@@ -20,11 +20,18 @@ local C_Timer = C_Timer
 local setmetatable = setmetatable
 
 -- ----------------------------------------------------------------------------
--- 2. Private Helper Functions
+-- 2. Private File Helpers & Constants
 -- ----------------------------------------------------------------------------
 local Blocks = ns.UI.Blocks
 
---- The zone part of a dungeon's location ("Moonbrook, Westfall" -> "Westfall").
+-- The template's settings the list reads, and so redraws on: true for those only the list reads (the open book
+-- leaves them out), false for those the book reads too. The template's list group setting is list-only too.
+local LIST_SETTINGS = {
+    listSort = true, listLayout = true, showFavoritesGroup = true,
+    showBossLevel = false, showBossDifficultyColor = false, favorites = false,
+}
+
+--- The zone part of an instance's location ("Moonbrook, Westfall" -> "Westfall").
 local function zoneOf(location)
     if not location then
         return nil
@@ -34,7 +41,7 @@ end
 
 
 -- ----------------------------------------------------------------------------
--- 3. Module / Mixin Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local InstanceList = {}
 InstanceList.__index = InstanceList
@@ -44,28 +51,40 @@ function InstanceList:New(template)
     return setmetatable({ template = template, searchQuery = "" }, InstanceList)
 end
 
---- One of the list's settings by the template's name for it (`template.settingKeys`).
-function InstanceList:Setting(name)
-    return ns.Settings:GetModuleSetting(self.template.settings, self.template.settingKeys[name])
+--- One of the list's settings, by its saved key in the template's settings namespace (`template.settings`).
+function InstanceList:Setting(key)
+    return ns.Settings:Get(self.template.settings, key)
+end
+
+--- Whether a list for `template` reads `key` (in the template's settings), and whether only the list reads it
+--- (the book's Updates asks, to leave those out).
+--- @return boolean reads, boolean listOnly
+function InstanceList:ReadsSetting(template, key)
+    local grouping = template.listGroups
+    if grouping and key == grouping.setting then
+        return true, true
+    end
+    local listOnly = LIST_SETTINGS[key]
+    return listOnly ~= nil, listOnly == true
 end
 
 --- Builds the list inside `parent`.
 --- @param parent Frame
---- @param onSelectDungeon function `function(dungeon)`
-function InstanceList:Init(parent, onSelectDungeon)
+--- @param onSelectInstance function `function(instance)`
+function InstanceList:Init(parent, onSelectInstance)
     if self.frame then
         return
     end
-    self.onSelectDungeon = onSelectDungeon
+    self.onSelectInstance = onSelectInstance
     local template = self.template
     local Favorites = ns.UI.InstanceFavorites
     local hasFavorites = Favorites:IsOn(template)
     self.cards = Blocks.CardList:Create(parent, {
         geometry = template.layout.list,
         layouts = template.layout.list.LAYOUTS,
-        onSelect = function(dungeon)
-            if self.onSelectDungeon then
-                self.onSelectDungeon(dungeon)
+        onSelect = function(instance)
+            if self.onSelectInstance then
+                self.onSelectInstance(instance)
             end
         end,
         onTooltip = function(view)
@@ -79,7 +98,7 @@ function InstanceList:Init(parent, onSelectDungeon)
         end or nil,
         -- A favorite wing in the Favorites section shows its instance's name too ("Stratholme: Main Gate")
         nameFor = function(view)
-            return view.wingKey and view.fullName or view.name
+            return view.isWing and view.fullName or view.name
         end,
     })
     local frame = self.cards.frame
@@ -88,19 +107,9 @@ function InstanceList:Init(parent, onSelectDungeon)
         self:Refresh()
     end)
 
-    -- Settings that change the list redraw it
-    local keys = self.template.settingKeys
-    local watched = { [keys.showLevel] = true, [keys.showColor] = true, [keys.listSort] = true, [keys.listLayout] = true }
-    local groups = self.template.listGroups
-    if groups then
-        watched[keys[groups.setting]] = true
-    end
-    if hasFavorites then
-        watched[keys.favorites] = true
-        watched[keys.showFavorites] = true
-    end
     self.settingsListener = ns.Settings:AddChangeListener(function(moduleKey, key)
-        if moduleKey == self.template.settings and watched[key] and self.frame and self.frame:IsShown() then
+        if moduleKey == template.settings and self:ReadsSetting(template, key) and self.frame
+                and self.frame:IsShown() then
             self:Refresh()
         end
     end)
@@ -112,22 +121,20 @@ function InstanceList:Init(parent, onSelectDungeon)
         end
     end)
 
-    -- Loaded item names can change which dungeons a search matches; loads close together refresh once
-    local liveData = ns.DataStore and ns.DataStore.Live
+    -- Loaded item names can change which instances a search matches; loads close together refresh once
     local refreshTimer
-    if liveData then
-        liveData:AddListener(function()
-            if refreshTimer or not (self.frame and self.frame:IsShown() and self.searchQuery ~= "") then
-                return
+    self.loadListener = function()
+        if refreshTimer or not (self.frame and self.frame:IsShown() and self.searchQuery ~= "") then
+            return
+        end
+        refreshTimer = C_Timer.NewTimer(0.08, function()
+            refreshTimer = nil
+            if self.frame and self.frame:IsShown() then
+                self:Refresh()
             end
-            refreshTimer = C_Timer.NewTimer(0.08, function()
-                refreshTimer = nil
-                if self.frame and self.frame:IsShown() then
-                    self:Refresh()
-                end
-            end)
         end)
     end
+    ns.Data.StoreAccess:AddLoadListener(self.loadListener)
 end
 
 --- Updates the active search filter and re-renders the list.
@@ -145,49 +152,50 @@ function InstanceList:Refresh()
         return
     end
     local listCfg = self.template.layout.list
-    local showLevel = self:Setting("showLevel") == true
-    local showColor = self:Setting("showColor") == true
+    local showLevel = self:Setting("showBossLevel") == true
+    local showColor = self:Setting("showBossDifficultyColor") == true
     local layoutKey = self:Setting("listLayout")
     if not listCfg.LAYOUTS[layoutKey] then
         layoutKey = listCfg.DEFAULT_LAYOUT
     end
     local Order = ns.UI.InstanceListOrder
-    local dungeons = Order:Filtered(self.template.instanceType, self.searchQuery, self:Setting("listSort"))
-    local groups = self.template.listGroups
-    local sections = Order:Grouped(self.template, dungeons, groups and self:Setting(groups.setting) == true)
-    sections = self:WithFavoritesSection(sections, dungeons)
+    local instances = Order:Filtered(self.template.instanceType, self.searchQuery, self:Setting("listSort"))
+    local grouping = self.template.listGroups
+    local listGroups = Order:Grouped(self.template, instances, grouping and self:Setting(grouping.setting) == true)
+    listGroups = self:WithFavoritesGroup(listGroups, instances)
 
-    self.cards:Render(sections, layoutKey, function(dungeon, layout)
+    self.cards:Render(listGroups, layoutKey, function(instance, layout)
         local info = {}
         if self.template.listInfo == "size" then
-            info[#info + 1] = dungeon.maxPlayers and ns.Templates:Text(self.template, "size", dungeon.maxPlayers) or nil
+            info[#info + 1] = instance.maxPlayers and ns.Templates:Text(self.template, "size", instance.maxPlayers)
+                or nil
         elseif showLevel then
-            local level = ns.Templates:Text(self.template, "listLevelShort", dungeon.level or "")
+            local level = ns.Templates:Text(self.template, "level", instance.level or "")
             if showColor then
-                level = Blocks.LevelTag:Colorize(level, Blocks.LevelTag:InstanceColor(dungeon))
+                level = ns.UI.Styles:ColorizeRGB(level, Blocks.LevelTag:InstanceColor(instance))
             end
             info[#info + 1] = level
         end
         -- The small centered cards show only the first part; the others add the zone
         if not layout.centered then
-            info[#info + 1] = zoneOf(dungeon.location)
+            info[#info + 1] = zoneOf(instance.location)
         end
-        return concat(info, " - ")
-    end, listCfg.MISSING_ART_ICON, function(dungeon)
-        local crop = ns.Templates.Resolver:Slot(self.template, "card.crop", dungeon, "InstanceStore", dungeon.key)
+        return concat(info, ns.Templates:Text(self.template, "cardSeparator"))
+    end, listCfg.MISSING_ART_ICON, function(instance)
+        local crop = ns.Templates.Resolver:Slot(self.template, "card.crop", instance, "InstanceStore", instance.key)
         return crop and crop.centerV
     end)
 end
 
---- `sections` with the favorites among `instances` and their wings (in list order, each favorite wing after its
---- instance's place) copied into a Favorites section on top, and the rest under one titled section, when the list
---- has favorites, its Favorites section setting is on, and any favorite is listed (the search can hide them all).
---- Otherwise `sections` unchanged.
-function InstanceList:WithFavoritesSection(sections, instances)
+--- `listGroups` with the favorites among `instances` and their wings (in list order, each favorite wing after its
+--- instance's place) copied into a Favorites list group on top, and the rest under one titled list group, when the list
+--- has favorites, its Favorites list group setting is on, and any favorite is listed (the search can hide them all).
+--- Otherwise `listGroups` unchanged.
+function InstanceList:WithFavoritesGroup(listGroups, instances)
     local template = self.template
     local Favorites = ns.UI.InstanceFavorites
-    if not (Favorites:IsOn(template) and self:Setting("showFavorites") == true) then
-        return sections
+    if not (Favorites:IsOn(template) and self:Setting("showFavoritesGroup") == true) then
+        return listGroups
     end
     local favorites = {}
     for _, instance in ipairs(instances) do
@@ -203,28 +211,28 @@ function InstanceList:WithFavoritesSection(sections, instances)
         end
     end
     if #favorites == 0 then
-        return sections
+        return listGroups
     end
     local T = ns.Templates
     local result = { { title = T:Text(self.template, "favoritesHeader"), entries = favorites } }
-    -- A list without its own groups gets one titled section for everything; grouped lists keep their headers
-    if #sections == 1 and not sections[1].title then
-        result[2] = { title = T:Text(self.template, "allHeader"), entries = sections[1].entries }
+    -- A list without its own groups gets one titled list group for everything; grouped lists keep their headers
+    if #listGroups == 1 and not listGroups[1].title then
+        result[2] = { title = T:Text(self.template, "allHeader"), entries = listGroups[1].entries }
     else
-        for _, section in ipairs(sections) do
-            result[#result + 1] = section
+        for _, listGroup in ipairs(listGroups) do
+            result[#result + 1] = listGroup
         end
     end
     return result
 end
 
---- Every instance of the list, ignoring the search box, in the player's sort order and the list's sections
+--- Every instance of the list, ignoring the search box, in the player's sort order and the list's list groups
 --- (InstanceListOrder:Grouped): `{ { title, entries } }`.
 function InstanceList:AllGrouped()
     local Order = ns.UI.InstanceListOrder
     local instances = Order:Filtered(self.template.instanceType, "", self:Setting("listSort"))
-    local groups = self.template.listGroups
-    return Order:Grouped(self.template, instances, groups and self:Setting(groups.setting) == true)
+    local grouping = self.template.listGroups
+    return Order:Grouped(self.template, instances, grouping and self:Setting(grouping.setting) == true)
 end
 
 function InstanceList:Show()
@@ -241,6 +249,6 @@ function InstanceList:Hide()
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.InstanceList = InstanceList

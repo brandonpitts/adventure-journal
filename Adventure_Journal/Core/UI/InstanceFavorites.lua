@@ -19,7 +19,7 @@ local type = type
 -- (None required)
 
 -- ----------------------------------------------------------------------------
--- 3. Module Definition
+-- 3. Module / Mixin / UI Definitions
 -- ----------------------------------------------------------------------------
 local InstanceFavorites = {}
 
@@ -33,7 +33,7 @@ function InstanceFavorites:Get(template)
     if not self:IsOn(template) then
         return {}
     end
-    local saved = ns.Settings:GetModuleSetting(template.settings, template.settingKeys.favorites)
+    local saved = ns.Settings:Get(template.settings, "favorites")
     return type(saved) == "table" and saved or {}
 end
 
@@ -53,10 +53,10 @@ function InstanceFavorites:Toggle(template, view)
         favorites[key] = true
     end
     favorites[view.key] = not favorites[view.key] or nil
-    ns.Settings:SetModuleSetting(template.settings, template.settingKeys.favorites, favorites)
+    ns.Settings:Set(template.settings, "favorites", favorites)
 end
 
 -- ----------------------------------------------------------------------------
--- 4. Namespace Attachment
+-- 4. Namespace Attachment / Registration
 -- ----------------------------------------------------------------------------
 ns.UI.InstanceFavorites = InstanceFavorites
